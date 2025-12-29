@@ -134,16 +134,17 @@ else:
 set_transport_mode("streamable-http")
 
 # Import all tool modules to register their @server.tool() decorators
-import gmail.gmail_tools
-import gdrive.drive_tools
-import gcalendar.calendar_tools
-import gdocs.docs_tools
-import gsheets.sheets_tools
-import gchat.chat_tools
-import gforms.forms_tools
-import gslides.slides_tools
-import gtasks.tasks_tools
-import gsearch.search_tools
+# Import all tool modules to register their @server.tool() decorators
+import tools.gmail.gmail_tools
+import tools.gdrive.drive_tools
+import tools.gcalendar.calendar_tools
+import tools.gdocs.docs_tools
+import tools.gsheets.sheets_tools
+import tools.gchat.chat_tools
+import tools.gforms.forms_tools
+import tools.gslides.slides_tools
+import tools.gtasks.tasks_tools
+import tools.gsearch.search_tools
 
 # Configure tool registration
 wrap_server_tool_method(server)

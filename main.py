@@ -183,16 +183,16 @@ def main():
 
     # Import tool modules to register them with the MCP server via decorators
     tool_imports = {
-        "gmail": lambda: import_module("gmail.gmail_tools"),
-        "drive": lambda: import_module("gdrive.drive_tools"),
-        "calendar": lambda: import_module("gcalendar.calendar_tools"),
-        "docs": lambda: import_module("gdocs.docs_tools"),
-        "sheets": lambda: import_module("gsheets.sheets_tools"),
-        "chat": lambda: import_module("gchat.chat_tools"),
-        "forms": lambda: import_module("gforms.forms_tools"),
-        "slides": lambda: import_module("gslides.slides_tools"),
-        "tasks": lambda: import_module("gtasks.tasks_tools"),
-        "search": lambda: import_module("gsearch.search_tools"),
+        "gmail": lambda: import_module("tools.gmail.gmail_tools"),
+        "drive": lambda: import_module("tools.gdrive.drive_tools"),
+        "calendar": lambda: import_module("tools.gcalendar.calendar_tools"),
+        "docs": lambda: import_module("tools.gdocs.docs_tools"),
+        "sheets": lambda: import_module("tools.gsheets.sheets_tools"),
+        "chat": lambda: import_module("tools.gchat.chat_tools"),
+        "forms": lambda: import_module("tools.gforms.forms_tools"),
+        "slides": lambda: import_module("tools.gslides.slides_tools"),
+        "tasks": lambda: import_module("tools.gtasks.tasks_tools"),
+        "search": lambda: import_module("tools.gsearch.search_tools"),
     }
 
     tool_icons = {

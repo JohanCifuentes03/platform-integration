@@ -14,7 +14,7 @@ from auth.service_decorator import require_google_service
 from core.server import server
 from core.utils import handle_http_errors, UserInputError
 from core.comments import create_comment_tools
-from gsheets.sheets_helpers import (
+from .sheets_helpers import (
     CONDITION_TYPES,
     _a1_range_for_values,
     _build_boolean_rule,

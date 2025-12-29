@@ -25,7 +25,7 @@ from core.attachment_storage import get_attachment_storage, get_attachment_url
 from core.utils import extract_office_xml_text, handle_http_errors
 from core.server import server
 from core.config import get_transport_mode
-from gdrive.drive_helpers import (
+from .drive_helpers import (
     DRIVE_QUERY_PATTERNS,
     build_drive_list_params,
     check_public_link_permission,

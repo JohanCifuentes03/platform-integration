@@ -18,7 +18,7 @@ from core.server import server
 from core.comments import create_comment_tools
 
 # Import helper functions for document operations
-from gdocs.docs_helpers import (
+from .docs_helpers import (
     create_insert_text_request,
     create_delete_range_request,
     create_format_text_request,
@@ -30,15 +30,15 @@ from gdocs.docs_helpers import (
 )
 
 # Import document structure and table utilities
-from gdocs.docs_structure import (
+from .docs_structure import (
     parse_document_structure,
     find_tables,
     analyze_document_complexity,
 )
-from gdocs.docs_tables import extract_table_as_data
+from .docs_tables import extract_table_as_data
 
 # Import operation managers for complex business logic
-from gdocs.managers import (
+from .managers import (
     TableOperationManager,
     HeaderFooterManager,
     ValidationManager,
