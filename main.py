@@ -120,6 +120,15 @@ def main():
     )
     args = parser.parse_args()
 
+    # Initialize Database
+    from db.database import init_db
+    try:
+        init_db()
+        # safe_print is defined locally in main.py, but logger is global
+        logger.info("Database initialized successfully")
+    except Exception as e:
+        logger.error(f"Failed to initialize database: {e}")
+
     # Set port and base URI once for reuse throughout the function
     port = int(os.getenv("PORT", os.getenv("WORKSPACE_MCP_PORT", 8000)))
     base_uri = os.getenv("WORKSPACE_MCP_BASE_URI", "http://localhost")

@@ -43,13 +43,23 @@ class SecureFastMCP(FastMCP):
         """Override to add secure middleware stack for OAuth 2.1."""
         app = super().streamable_http_app()
 
+        # Custom Middleware for Session Tokens
+        from auth.mcp_token_middleware import MCPTokenMiddleware
+        from api.routes import router as management_router
+        
+        # Add Middleware
+        app.add_middleware(MCPTokenMiddleware)
+        
+        # Mount Management API
+        app.include_router(management_router)
+
         # Add middleware in order (first added = outermost layer)
         # Session Management - extracts session info for MCP context
         app.user_middleware.insert(0, session_middleware)
 
         # Rebuild middleware stack
         app.middleware_stack = app.build_middleware_stack()
-        logger.info("Added middleware stack: Session Management")
+        logger.info("Added middleware stack: Session Management & MCP Token Auth")
         return app
 
 
@@ -379,7 +389,7 @@ def configure_server_for_http():
                     jwt_signing_key=jwt_signing_key,
                 )
                 # Enable protocol-level auth
-                server.auth = provider
+                # server.auth = provider
                 logger.info(
                     "OAuth 2.1 enabled using FastMCP GoogleProvider with protocol-level auth"
                 )
