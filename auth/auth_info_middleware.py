@@ -37,6 +37,27 @@ class AuthInfoMiddleware(Middleware):
             logger.info("Authentication state already set.")
             return
 
+        # PRIORITY 1: Check for credentials injected by MCPTokenMiddleware
+        try:
+            from fastmcp.server.dependencies import get_http_request
+            http_request = get_http_request()
+            
+            if http_request and hasattr(http_request.state, 'mcp_credentials'):
+                user_email = http_request.state.mcp_user_email
+                tenant_id = http_request.state.mcp_tenant_id
+                
+                logger.info(f"Using injected auth from session token for {user_email} (tenant: {tenant_id})")
+                
+                context.fastmcp_context.set_state("authenticated_user_email", user_email)
+                context.fastmcp_context.set_state("authenticated_via", "session_token")
+                context.fastmcp_context.set_state("tenant_id", tenant_id)
+                # We also set the user_email state which some tools might look for
+                context.fastmcp_context.set_state("user_email", user_email)
+                context.fastmcp_context.set_state("username", user_email)
+                return # Early return
+        except Exception as e:
+            logger.debug(f"No injected credentials from token middleware: {e}")
+
         # Try to get the HTTP request to extract Authorization header
         try:
             # Use the new FastMCP method to get HTTP headers

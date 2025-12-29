@@ -214,6 +214,30 @@ async def get_authenticated_google_service_oauth21(
     """
     OAuth 2.1 authentication using the session store with security validation.
     """
+    # PRIORITY 1: Check for credentials injected by MCPTokenMiddleware
+    try:
+        from fastmcp.server.dependencies import get_http_request
+        http_request = get_http_request()
+        
+        if http_request and hasattr(http_request.state, 'mcp_credentials'):
+            credentials = http_request.state.mcp_credentials
+            resolved_email = http_request.state.mcp_user_email
+            tenant_id = http_request.state.mcp_tenant_id
+            
+            logger.info(f"[{tool_name}] Using injected credentials from session token for {resolved_email} (tenant: {tenant_id})")
+            
+            scopes_available = set(credentials.scopes or [])
+            if not all(scope in scopes_available for scope in required_scopes):
+                raise GoogleAuthenticationError(
+                    f"Injected credentials lack required scopes. Need: {required_scopes}, Have: {sorted(scopes_available)}"
+                )
+            
+            service = build(service_name, version, credentials=credentials)
+            logger.info(f"[{tool_name}] Authenticated {service_name} for {resolved_email} via session token")
+            return service, resolved_email
+    except Exception as e:
+        logger.debug(f"[{tool_name}] No injected credentials from token middleware: {e}")
+
     provider = get_auth_provider()
     access_token = get_access_token()
 
