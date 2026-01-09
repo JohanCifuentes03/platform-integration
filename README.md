@@ -31,6 +31,54 @@ src/workspace_platform/
 - ✅ **FastAPI + FastMCP** - Modern async Python stack
 - ✅ **SQLite Database** - Encrypted credential storage
 
+## 🐳 Docker Deployment (Production)
+
+### Quick Start with Docker Compose
+
+1. **Setup environment**:
+```bash
+cp .env.docker .env
+# Edit .env with your credentials
+```
+
+2. **Generate encryption key**:
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+3. **Start services**:
+```bash
+docker-compose up -d
+```
+
+4. **Check health**:
+```bash
+curl http://localhost:8000/health
+```
+
+### Docker Services
+
+- **PostgreSQL**: Port 5432 (internal), database: `workspace_mcp`
+- **MCP Server**: Port 8000, auto-restart enabled
+
+### Management
+
+```bash
+# View logs
+docker-compose logs -f
+
+# Stop services
+docker-compose down
+
+# Rebuild after changes
+docker-compose up -d --build
+
+# Access database
+docker-compose exec postgres psql -U workspace_user -d workspace_mcp
+```
+
+---
+
 ## 🚀 Quick Start
 
 ### Prerequisites

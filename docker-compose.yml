@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: workspace-mcp-db
+    environment:
+      POSTGRES_DB: workspace_mcp
+      POSTGRES_USER: workspace_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme123}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workspace_user -d workspace_mcp"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - workspace-network
+    restart: unless-stopped
+
+  # MCP Server Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: workspace-mcp-server
+    environment:
+      # Database
+      DATABASE_URL: postgresql://workspace_user:${DB_PASSWORD:-changeme123}@postgres:5432/workspace_mcp
+      
+      # Google OAuth
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET}
+      
+      # Server Config
+      WORKSPACE_EXTERNAL_URL: ${WORKSPACE_EXTERNAL_URL:-http://localhost:8000}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      
+      # Optional
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      # Mount code for development (remove in production)
+      - ./src:/app/src:ro
+      - ./main.py:/app/main.py:ro
+    networks:
+      - workspace-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  workspace-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
