@@ -29,3 +29,19 @@ mcp_server_debug.log
 # ---- Local development files -------------------------------------------
 /.credentials
 /.claude
+
+# Temporary files
+tmp/
+
+# Database
+workspace.db
+*.db
+*.db-journal
+
+# Build artifacts
+workspace_mcp.egg-info/
+dist/
+build/
+
+# Backups
+_cleanup_backup/
