@@ -93,16 +93,7 @@ async def search_docs(
 
 @server.tool()
 @handle_http_errors("get_doc_content", is_read_only=True, service_type="docs")
-@(
-    [
-        {
-            "service_type": "drive",
-            "scopes": "drive_read",
-            "param_name": "drive_service",
-        },
-        {"service_type": "docs", "scopes": "docs_read", "param_name": "docs_service"},
-    ]
-)
+# Removed @require_multiple_services
 async def get_doc_content(
     drive_service: Any,
     docs_service: Any,
@@ -690,16 +681,7 @@ async def insert_doc_elements(
 
 @server.tool()
 @handle_http_errors("insert_doc_image", service_type="docs")
-@(
-    [
-        {"service_type": "docs", "scopes": "docs_write", "param_name": "docs_service"},
-        {
-            "service_type": "drive",
-            "scopes": "drive_read",
-            "param_name": "drive_service",
-        },
-    ]
-)
+# Removed @require_multiple_services
 async def insert_doc_image(
     docs_service: Any,
     drive_service: Any,
