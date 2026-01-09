@@ -1,15 +1,19 @@
+"""
+Main entry point for Google Workspace MCP Server.
+
+New architecture using FastAPI as primary framework with mounted MCP server.
+"""
 import argparse
 import logging
 import os
-import socket
 import sys
 from importlib import metadata, import_module
 from dotenv import load_dotenv
+import uvicorn
 
 from auth.oauth_config import reload_oauth_config, is_stateless_mode
 from core.log_formatter import EnhancedLogFormatter, configure_file_logging
 from core.utils import check_credentials_directory_permissions
-from core.server import server, set_transport_mode, configure_server_for_http
 from core.tool_tier_loader import resolve_tools_from_tier
 from core.tool_registry import (
     set_enabled_tools as set_enabled_tool_names,
@@ -17,6 +21,7 @@ from core.tool_registry import (
     filter_server_tools,
 )
 
+# Load environment variables
 dotenv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
 load_dotenv(dotenv_path=dotenv_path)
 
@@ -34,10 +39,8 @@ configure_file_logging()
 
 
 def safe_print(text):
-    # Don't print to stderr when running as MCP server via uvx to avoid JSON parsing errors
-    # Check if we're running as MCP server (no TTY and uvx in process name)
+    """Print safely handling encoding issues"""
     if not sys.stderr.isatty():
-        # Running as MCP server, suppress output to avoid JSON parsing errors
         logger.debug(f"[MCP Server] {text}")
         return
 
@@ -48,6 +51,7 @@ def safe_print(text):
 
 
 def configure_safe_logging():
+    """Configure safe logging for Windows Unicode handling"""
     class SafeEnhancedFormatter(EnhancedLogFormatter):
         """Enhanced ASCII formatter with additional Windows safety."""
 
@@ -55,7 +59,6 @@ def configure_safe_logging():
             try:
                 return super().format(record)
             except UnicodeEncodeError:
-                # Fallback to ASCII-safe formatting
                 service_prefix = self._get_ascii_prefix(record.name, record.levelname)
                 safe_msg = (
                     str(record.getMessage())
@@ -64,9 +67,7 @@ def configure_safe_logging():
                 )
                 return f"{service_prefix} {safe_msg}"
 
-    # Replace all console handlers' formatters with safe enhanced ones
     for handler in logging.root.handlers:
-        # Only apply to console/stream handlers, keep file handlers as-is
         if isinstance(handler, logging.StreamHandler) and handler.stream.name in [
             "<stderr>",
             "<stdout>",
@@ -75,21 +76,58 @@ def configure_safe_logging():
             handler.setFormatter(safe_formatter)
 
 
+def load_tools(tools_to_import, tool_icons):
+    """
+    Load and import tool modules.
+    
+    Args:
+        tools_to_import: List of tool names to import
+        tool_icons: Dictionary mapping tool names to emoji icons
+        
+    Returns:
+        Number of successfully loaded tools
+    """
+    tool_imports = {
+        "gmail": lambda: import_module("tools.gmail.gmail_tools"),
+        "drive": lambda: import_module("tools.gdrive.drive_tools"),
+        "calendar": lambda: import_module("tools.gcalendar.calendar_tools"),
+        "docs": lambda: import_module("tools.gdocs.docs_tools"),
+        "sheets": lambda: import_module("tools.gsheets.sheets_tools"),
+        "chat": lambda: import_module("tools.gchat.chat_tools"),
+        "forms": lambda: import_module("tools.gforms.forms_tools"),
+        "slides": lambda: import_module("tools.gslides.slides_tools"),
+        "tasks": lambda: import_module("tools.gtasks.tasks_tools"),
+        "search": lambda: import_module("tools.gsearch.search_tools"),
+    }
+    
+    safe_print(
+        f"🛠️  Loading {len(tools_to_import)} tool module{'s' if len(tools_to_import) != 1 else ''}:"
+    )
+    
+    loaded_count = 0
+    for tool in tools_to_import:
+        try:
+            tool_imports[tool]()
+            safe_print(
+                f"   {tool_icons[tool]} {tool.title()} - Google {tool.title()} API integration"
+            )
+            loaded_count += 1
+        except ModuleNotFoundError as exc:
+            logger.error("Failed to import tool '%s': %s", tool, exc, exc_info=True)
+            safe_print(f"   ⚠️ Failed to load {tool.title()} tool module ({exc}).")
+    
+    safe_print("")
+    return loaded_count
+
+
 def main():
     """
     Main entry point for the Google Workspace MCP server.
-    Uses FastMCP's native streamable-http transport.
     """
-    # Configure safe logging for Windows Unicode handling
     configure_safe_logging()
 
     # Parse command line arguments
-    parser = argparse.ArgumentParser(description="Google Workspace MCP Server")
-    parser.add_argument(
-        "--single-user",
-        action="store_true",
-        help="Run in single-user mode - bypass session mapping and use any credentials from the credentials directory",
-    )
+    parser = argparse.ArgumentParser(description="Google Workspace MCP Server - Multi-Tenant HTTP Mode")
     parser.add_argument(
         "--tools",
         nargs="*",
@@ -113,24 +151,22 @@ def main():
         help="Load tools based on tier level. Can be combined with --tools to filter services.",
     )
     parser.add_argument(
-        "--transport",
-        choices=["stdio", "streamable-http"],
-        default="stdio",
-        help="Transport mode: stdio (default) or streamable-http",
+        "--port",
+        type=int,
+        default=int(os.getenv("PORT", os.getenv("WORKSPACE_MCP_PORT", 8000))),
+        help="Port for HTTP server (default: 8000)",
     )
+    parser.add_argument(
+        "--host",
+        default="0.0.0.0",
+        help="Host for HTTP server (default: 0.0.0.0)",
+    )
+    
     args = parser.parse_args()
 
-    # Initialize Database
-    from db.database import init_db
-    try:
-        init_db()
-        # safe_print is defined locally in main.py, but logger is global
-        logger.info("Database initialized successfully")
-    except Exception as e:
-        logger.error(f"Failed to initialize database: {e}")
-
-    # Set port and base URI once for reuse throughout the function
-    port = int(os.getenv("PORT", os.getenv("WORKSPACE_MCP_PORT", 8000)))
+    
+    # Set port and base URI
+    port = args.port
     base_uri = os.getenv("WORKSPACE_MCP_BASE_URI", "http://localhost")
     external_url = os.getenv("WORKSPACE_EXTERNAL_URL")
     display_url = external_url if external_url else f"{base_uri}:{port}"
@@ -142,19 +178,19 @@ def main():
         version = metadata.version("workspace-mcp")
     except metadata.PackageNotFoundError:
         version = "dev"
+    
     safe_print(f"   📦 Version: {version}")
-    safe_print(f"   🌐 Transport: {args.transport}")
-    if args.transport == "streamable-http":
-        safe_print(f"   🔗 URL: {display_url}")
-        safe_print(f"   🔐 OAuth Callback: {display_url}/oauth2callback")
-    safe_print(f"   👤 Mode: {'Single-user' if args.single_user else 'Multi-user'}")
+    safe_print(f"   🌐 Mode: Multi-Tenant HTTP")
+    safe_print(f"   🏗️  Architecture: FastAPI + FastMCP")
+    safe_print(f"   🔗 URL: {display_url}")
+    safe_print(f"   📚 API Docs: {display_url}/docs")
+    safe_print(f"   🔐 Management API: {display_url}/management")
+    safe_print(f"   🤖 MCP Endpoint: {display_url}/mcp")
     safe_print(f"   🐍 Python: {sys.version.split()[0]}")
     safe_print("")
 
     # Active Configuration
     safe_print("⚙️ Active Configuration:")
-
-    # Redact client secret for security
     client_secret = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "Not Set")
     redacted_secret = (
         f"{client_secret[:4]}...{client_secret[-4:]}"
@@ -165,36 +201,15 @@ def main():
     config_vars = {
         "GOOGLE_OAUTH_CLIENT_ID": os.getenv("GOOGLE_OAUTH_CLIENT_ID", "Not Set"),
         "GOOGLE_OAUTH_CLIENT_SECRET": redacted_secret,
-        "USER_GOOGLE_EMAIL": os.getenv("USER_GOOGLE_EMAIL", "Not Set"),
-        "MCP_SINGLE_USER_MODE": os.getenv("MCP_SINGLE_USER_MODE", "false"),
-        "MCP_ENABLE_OAUTH21": os.getenv("MCP_ENABLE_OAUTH21", "false"),
-        "WORKSPACE_MCP_STATELESS_MODE": os.getenv(
-            "WORKSPACE_MCP_STATELESS_MODE", "false"
-        ),
-        "OAUTHLIB_INSECURE_TRANSPORT": os.getenv(
-            "OAUTHLIB_INSECURE_TRANSPORT", "false"
-        ),
-        "GOOGLE_CLIENT_SECRET_PATH": os.getenv("GOOGLE_CLIENT_SECRET_PATH", "Not Set"),
+        "WORKSPACE_EXTERNAL_URL": os.getenv("WORKSPACE_EXTERNAL_URL", "Not Set"),
+        "ENCRYPTION_KEY": "Set" if os.getenv("ENCRYPTION_KEY") else "Not Set",
     }
 
     for key, value in config_vars.items():
         safe_print(f"   - {key}: {value}")
     safe_print("")
 
-    # Import tool modules to register them with the MCP server via decorators
-    tool_imports = {
-        "gmail": lambda: import_module("tools.gmail.gmail_tools"),
-        "drive": lambda: import_module("tools.gdrive.drive_tools"),
-        "calendar": lambda: import_module("tools.gcalendar.calendar_tools"),
-        "docs": lambda: import_module("tools.gdocs.docs_tools"),
-        "sheets": lambda: import_module("tools.gsheets.sheets_tools"),
-        "chat": lambda: import_module("tools.gchat.chat_tools"),
-        "forms": lambda: import_module("tools.gforms.forms_tools"),
-        "slides": lambda: import_module("tools.gslides.slides_tools"),
-        "tasks": lambda: import_module("tools.gtasks.tasks_tools"),
-        "search": lambda: import_module("tools.gsearch.search_tools"),
-    }
-
+    # Tool icons for display
     tool_icons = {
         "gmail": "📧",
         "drive": "📁",
@@ -208,82 +223,30 @@ def main():
         "search": "🔍",
     }
 
-    # Determine which tools to import based on arguments
+    # Determine which tools to import
     if args.tool_tier is not None:
-        # Use tier-based tool selection, optionally filtered by services
         try:
             tier_tools, suggested_services = resolve_tools_from_tier(
                 args.tool_tier, args.tools
             )
-
-            # If --tools specified, use those services; otherwise use all services that have tier tools
+            
             if args.tools is not None:
                 tools_to_import = args.tools
             else:
                 tools_to_import = suggested_services
 
-            # Set the specific tools that should be registered
             set_enabled_tool_names(set(tier_tools))
         except Exception as e:
             safe_print(f"❌ Error loading tools for tier '{args.tool_tier}': {e}")
             sys.exit(1)
     elif args.tools is not None:
-        # Use explicit tool list without tier filtering
         tools_to_import = args.tools
-        # Don't filter individual tools when using explicit service list only
         set_enabled_tool_names(None)
     else:
-        # Default: import all tools
-        tools_to_import = tool_imports.keys()
-        # Don't filter individual tools when importing all
+        tools_to_import = list(tool_icons.keys())
         set_enabled_tool_names(None)
 
-    wrap_server_tool_method(server)
-
-    from auth.scopes import set_enabled_tools
-
-    set_enabled_tools(list(tools_to_import))
-
-    safe_print(
-        f"🛠️  Loading {len(tools_to_import)} tool module{'s' if len(tools_to_import) != 1 else ''}:"
-    )
-    for tool in tools_to_import:
-        try:
-            tool_imports[tool]()
-            safe_print(
-                f"   {tool_icons[tool]} {tool.title()} - Google {tool.title()} API integration"
-            )
-        except ModuleNotFoundError as exc:
-            logger.error("Failed to import tool '%s': %s", tool, exc, exc_info=True)
-            safe_print(f"   ⚠️ Failed to load {tool.title()} tool module ({exc}).")
-    safe_print("")
-
-    # Filter tools based on tier configuration (if tier-based loading is enabled)
-    filter_server_tools(server)
-
-    safe_print("📊 Configuration Summary:")
-    safe_print(f"   🔧 Services Loaded: {len(tools_to_import)}/{len(tool_imports)}")
-    if args.tool_tier is not None:
-        if args.tools is not None:
-            safe_print(
-                f"   📊 Tool Tier: {args.tool_tier} (filtered to {', '.join(args.tools)})"
-            )
-        else:
-            safe_print(f"   📊 Tool Tier: {args.tool_tier}")
-    safe_print(f"   📝 Log Level: {logging.getLogger().getEffectiveLevel()}")
-    safe_print("")
-
-    # Set global single-user mode flag
-    if args.single_user:
-        if is_stateless_mode():
-            safe_print("❌ Single-user mode is incompatible with stateless mode")
-            safe_print("   Stateless mode requires OAuth 2.1 which is multi-user")
-            sys.exit(1)
-        os.environ["MCP_SINGLE_USER_MODE"] = "1"
-        safe_print("🔐 Single-user mode enabled")
-        safe_print("")
-
-    # Check credentials directory permissions before starting (skip in stateless mode)
+    # Check credentials directory permissions (skip in stateless mode)
     if not is_stateless_mode():
         try:
             safe_print("🔍 Checking credentials directory permissions...")
@@ -302,67 +265,76 @@ def main():
         safe_print("")
 
     try:
-        # Set transport mode for OAuth callback handling
-        set_transport_mode(args.transport)
-
-        # Configure auth initialization for FastMCP lifecycle events
-        if args.transport == "streamable-http":
-            configure_server_for_http()
-            safe_print("")
-            safe_print(f"🚀 Starting HTTP server on {base_uri}:{port}")
-            if external_url:
-                safe_print(f"   External URL: {external_url}")
-        else:
-            safe_print("")
-            safe_print("🚀 Starting STDIO server")
-            # Start minimal OAuth callback server for stdio mode
-            from auth.oauth_callback_server import ensure_oauth_callback_available
-
-            success, error_msg = ensure_oauth_callback_available(
-                "stdio", port, base_uri
-            )
-            if success:
+        # HTTP mode - FastAPI + mounted MCP (ONLY MODE SUPPORTED)
+        safe_print("🚀 Starting Multi-Tenant HTTP Server")
+        safe_print("")
+        
+        from app import create_app, mount_mcp_server
+        from core.mcp_server import create_mcp_server
+        from auth.scopes import set_enabled_tools
+        
+        # Create FastAPI app
+        safe_print("📦 Creating FastAPI application...")
+        app = create_app()
+        
+        # Create MCP server
+        safe_print("🤖 Creating MCP server...")
+        mcp_server = create_mcp_server()
+        
+        # Wrap server tool method for filtering
+        wrap_server_tool_method(mcp_server)
+        
+        # Set enabled tools for scopes
+        set_enabled_tools(list(tools_to_import))
+        
+        # Load tools
+        loaded_count = load_tools(tools_to_import, tool_icons)
+        
+        # Filter tools based on tier
+        filter_server_tools(mcp_server)
+        
+        # Mount MCP server in FastAPI app
+        safe_print("🔧 Mounting MCP server in FastAPI...")
+        mount_mcp_server(app, mcp_server)
+        
+        safe_print("")
+        safe_print("📊 Configuration Summary:")
+        safe_print(f"   🔧 Services Loaded: {loaded_count}/{len(tool_icons)}")
+        if args.tool_tier is not None:
+            if args.tools is not None:
                 safe_print(
-                    f"   OAuth callback server started on {display_url}/oauth2callback"
+                    f"   📊 Tool Tier: {args.tool_tier} (filtered to {', '.join(args.tools)})"
                 )
             else:
-                warning_msg = "   ⚠️  Warning: Failed to start OAuth callback server"
-                if error_msg:
-                    warning_msg += f": {error_msg}"
-                safe_print(warning_msg)
-
-        safe_print("✅ Ready for MCP connections")
+                safe_print(f"   📊 Tool Tier: {args.tool_tier}")
+        safe_print(f"   📝 Log Level: {logging.getLogger().getEffectiveLevel()}")
         safe_print("")
-
-        if args.transport == "streamable-http":
-            # Check port availability before starting HTTP server
-            try:
-                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                    s.bind(("", port))
-            except OSError as e:
-                safe_print(f"Socket error: {e}")
-                safe_print(
-                    f"❌ Port {port} is already in use. Cannot start HTTP server."
-                )
-                sys.exit(1)
-
-            server.run(transport="streamable-http", host="0.0.0.0", port=port)
-        else:
-            server.run()
+        
+        safe_print("=" * 60)
+        safe_print("✅ Server Ready!")
+        safe_print("=" * 60)
+        safe_print(f"🌐 Base URL:        {display_url}")
+        safe_print(f"📚 API Docs:        {display_url}/docs")
+        safe_print(f"🔐 Management API:  {display_url}/management")
+        safe_print(f"🤖 MCP Endpoint:    {display_url}/mcp")
+        safe_print(f"❤️  Health Check:    {display_url}/health")
+        safe_print("=" * 60)
+        safe_print("")
+        
+        # Run with uvicorn
+        uvicorn.run(
+            app,
+            host=args.host,
+            port=port,
+            log_level="info"
+        )
+            
     except KeyboardInterrupt:
         safe_print("\n👋 Server shutdown requested")
-        # Clean up OAuth callback server if running
-        from auth.oauth_callback_server import cleanup_oauth_callback_server
-
-        cleanup_oauth_callback_server()
         sys.exit(0)
     except Exception as e:
         safe_print(f"\n❌ Server error: {e}")
         logger.error(f"Unexpected error running server: {e}", exc_info=True)
-        # Clean up OAuth callback server if running
-        from auth.oauth_callback_server import cleanup_oauth_callback_server
-
-        cleanup_oauth_callback_server()
         sys.exit(1)
 
 

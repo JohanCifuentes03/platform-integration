@@ -11,11 +11,10 @@ def get_encryption_key() -> bytes:
     if not key:
         logger.warning("No ENCRYPTION_KEY set. Using temporary key (data will be lost on restart).")
         return Fernet.generate_key()
-    try:
-        # Validate key format
-        return base64.urlsafe_b64decode(key) if len(key) > 40 else key.encode()
-    except Exception:
-         return key.encode()
+    
+    # Fernet expects the key as base64-encoded bytes
+    # The key from .env is already in the correct format (e.g., "DbGakkcBUHE3HintwYt6CwmpWHSd5SJafk38e7nmubM=")
+    return key.encode('utf-8')
 
 def encrypt_token(token: str) -> str:
     """Encrypt a token string."""
