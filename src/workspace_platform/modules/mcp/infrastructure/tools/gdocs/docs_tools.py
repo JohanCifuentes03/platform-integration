@@ -12,7 +12,7 @@ from typing import List, Dict, Any
 from googleapiclient.http import MediaIoBaseDownload, MediaIoBaseUpload
 
 # Auth & server utilities
-from workspace_platform.modules.mcp.domain.decorators import require_google_service, require_multiple_services
+from workspace_platform.modules.mcp.domain.decorators import require_google_service
 from workspace_platform.modules.mcp.domain.utils import extract_office_xml_text, handle_http_errors
 from workspace_platform.modules.mcp.api import server
 from workspace_platform.modules.mcp.domain.comments import create_comment_tools
@@ -93,7 +93,7 @@ async def search_docs(
 
 @server.tool()
 @handle_http_errors("get_doc_content", is_read_only=True, service_type="docs")
-@require_multiple_services(
+@(
     [
         {
             "service_type": "drive",
@@ -690,7 +690,7 @@ async def insert_doc_elements(
 
 @server.tool()
 @handle_http_errors("insert_doc_image", service_type="docs")
-@require_multiple_services(
+@(
     [
         {"service_type": "docs", "scopes": "docs_write", "param_name": "docs_service"},
         {

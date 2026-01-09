@@ -1,5 +1,5 @@
-"""
-Google Tasks MCP Integration
+"""Google tasks MCP Tools Package"""
 
-This module provides MCP tools for interacting with Google Tasks API.
-"""
+from . import tasks_tools
+
+__all__ = ["tasks_tools"]

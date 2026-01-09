@@ -9,7 +9,7 @@ import logging
 import asyncio
 from typing import Any, Union, Dict, List, Tuple
 
-from gdocs.docs_helpers import (
+from workspace_platform.modules.mcp.infrastructure.tools.gdocs.docs_helpers import (
     create_insert_text_request,
     create_delete_range_request,
     create_format_text_request,

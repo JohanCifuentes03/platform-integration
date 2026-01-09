@@ -19,7 +19,7 @@ from pydantic import Field
 from workspace_platform.modules.mcp.domain.decorators import require_google_service
 from workspace_platform.modules.mcp.domain.utils import handle_http_errors
 from workspace_platform.modules.mcp.api import server
-from auth.scopes import (
+from workspace_platform.modules.mcp.domain.scopes import (
     GMAIL_SEND_SCOPE,
     GMAIL_COMPOSE_SCOPE,
     GMAIL_MODIFY_SCOPE,
@@ -798,9 +798,8 @@ async def get_gmail_attachment_content(
     base64_data = attachment.get("data", "")
 
     # Check if we're in stateless mode (can't save files)
-    from auth.oauth_config import is_stateless_mode
 
-    if is_stateless_mode():
+    if False:  # Stateless mode disabled in new architecture
         result_lines = [
             "Attachment downloaded successfully!",
             f"Message ID: {message_id}",

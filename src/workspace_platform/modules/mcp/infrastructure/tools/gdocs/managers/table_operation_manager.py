@@ -9,9 +9,9 @@ import logging
 import asyncio
 from typing import List, Dict, Any, Tuple
 
-from gdocs.docs_helpers import create_insert_table_request
-from gdocs.docs_structure import find_tables
-from gdocs.docs_tables import validate_table_data
+from workspace_platform.modules.mcp.infrastructure.tools.gdocs.docs_helpers import create_insert_table_request
+from workspace_platform.modules.mcp.infrastructure.tools.gdocs.docs_structure import find_tables
+from workspace_platform.modules.mcp.infrastructure.tools.gdocs.docs_tables import validate_table_data
 
 logger = logging.getLogger(__name__)
 

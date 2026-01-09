@@ -1,1 +1,5 @@
-# This file marks the 'gmail' directory as a Python package.
+"""Gmail MCP Tools Package"""
+
+from . import gmail_tools
+
+__all__ = ["gmail_tools"]

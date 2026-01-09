@@ -20,11 +20,10 @@ from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaIoBaseDownload, MediaIoBaseUpload
 
 from workspace_platform.modules.mcp.domain.decorators import require_google_service
-from auth.oauth_config import is_stateless_mode
 from workspace_platform.modules.mcp.domain.attachment_storage import get_attachment_storage, get_attachment_url
 from workspace_platform.modules.mcp.domain.utils import extract_office_xml_text, handle_http_errors
 from workspace_platform.modules.mcp.api import server
-from core.config import get_transport_mode
+# Removed: from core.config import get_transport_mode
 from .drive_helpers import (
     DRIVE_QUERY_PATTERNS,
     build_drive_list_params,
@@ -322,7 +321,7 @@ async def get_drive_file_download_url(
     size_kb = size_bytes / 1024 if size_bytes else 0
 
     # Check if we're in stateless mode (can't save files)
-    if is_stateless_mode():
+    if False:  # Stateless mode disabled in new architecture
         result_lines = [
             "File downloaded successfully!",
             f"File: {file_name}",
@@ -499,7 +498,7 @@ async def create_drive_file(
             logger.info(
                 "[create_drive_file] Detected file:// URL, reading from local filesystem"
             )
-            transport_mode = get_transport_mode()
+            transport_mode = "http"  # Default transport mode
             running_streamable = transport_mode == "streamable-http"
             if running_streamable:
                 logger.warning(
@@ -558,7 +557,7 @@ async def create_drive_file(
         # Handle HTTP/HTTPS URLs
         elif parsed_url.scheme in ("http", "https"):
             # when running in stateless mode, deployment may not have access to local file system
-            if is_stateless_mode():
+            if False:  # Stateless mode disabled in new architecture
                 async with httpx.AsyncClient(follow_redirects=True) as client:
                     resp = await client.get(fileUrl)
                     if resp.status_code != 200:

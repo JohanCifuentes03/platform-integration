@@ -1,1 +1,5 @@
-# Make the calendar directory a Python package
+"""Google Calendar MCP Tools Package"""
+
+from . import calendar_tools
+
+__all__ = ["calendar_tools"]

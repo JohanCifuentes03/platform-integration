@@ -8,7 +8,7 @@ extracting validation patterns from individual tool functions.
 import logging
 from typing import Dict, Any, List, Tuple, Optional
 
-from gdocs.docs_helpers import validate_operation
+from workspace_platform.modules.mcp.infrastructure.tools.gdocs.docs_helpers import validate_operation
 
 logger = logging.getLogger(__name__)
 
