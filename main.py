@@ -42,9 +42,32 @@ async def lifespan(app: FastAPI):
     init_db()
     logger.info("✅ Database initialized")
     
-    # Get MCP server and create ASGI app
+    # Get MCP server
     mcp_server = get_mcp_server()
+    
+    # Register all tools by importing them (triggers @server.tool() decorators)
+    # IMPORTANT: Tools must be registered BEFORE creating http_app
+    logger.info("Registering MCP tools...")
+    import workspace_platform.modules.mcp.infrastructure.tools.gmail
+    import workspace_platform.modules.mcp.infrastructure.tools.gdrive
+    import workspace_platform.modules.mcp.infrastructure.tools.gcalendar
+    import workspace_platform.modules.mcp.infrastructure.tools.gdocs
+    import workspace_platform.modules.mcp.infrastructure.tools.gsheets
+    import workspace_platform.modules.mcp.infrastructure.tools.gchat
+    import workspace_platform.modules.mcp.infrastructure.tools.gforms
+    import workspace_platform.modules.mcp.infrastructure.tools.gslides
+    import workspace_platform.modules.mcp.infrastructure.tools.gtasks
+    import workspace_platform.modules.mcp.infrastructure.tools.gsearch
+    logger.info("✅ MCP tools registered")
+    
+    # Create MCP ASGI app AFTER tools are registered
     mcp_asgi_app = mcp_server.http_app(path='/mcp')
+    logger.info("✅ MCP ASGI app created")
+    
+    # Add MCP routes to main app
+    for route in mcp_asgi_app.routes:
+        app.routes.append(route)
+    logger.info(f"✅ Added {len(mcp_asgi_app.routes)} MCP routes to main app")
     
     # Start MCP lifespan
     async with mcp_asgi_app.lifespan(app):
@@ -71,34 +94,6 @@ app.add_middleware(SessionTokenMiddleware)
 # Include routers
 app.include_router(identity_router)
 app.include_router(management_router)
-
-# Mount MCP server
-mcp_app = get_mcp_server()
-
-# Register all tools by importing them
-# This triggers @server.tool() decorators
-logger.info("Registering MCP tools...")
-import workspace_platform.modules.mcp.infrastructure.tools.gmail
-import workspace_platform.modules.mcp.infrastructure.tools.gdrive
-import workspace_platform.modules.mcp.infrastructure.tools.gcalendar
-import workspace_platform.modules.mcp.infrastructure.tools.gdocs
-import workspace_platform.modules.mcp.infrastructure.tools.gsheets
-import workspace_platform.modules.mcp.infrastructure.tools.gchat
-import workspace_platform.modules.mcp.infrastructure.tools.gforms
-import workspace_platform.modules.mcp.infrastructure.tools.gslides
-import workspace_platform.modules.mcp.infrastructure.tools.gtasks
-import workspace_platform.modules.mcp.infrastructure.tools.gsearch
-logger.info("✅ MCP tools registered")
-
-# Add MCP routes directly (avoid 307 redirects from mounting)
-# Create MCP ASGI app with path='/mcp'
-mcp_asgi_app = mcp_app.http_app(path='/mcp')
-
-# Add routes directly to main app instead of mounting
-for route in mcp_asgi_app.routes:
-    app.routes.append(route)
-
-logger.info(f"✅ Added {len(mcp_asgi_app.routes)} MCP routes to main app")
 
 
 @app.get("/")
