@@ -18,6 +18,7 @@ if str(src_path) not in sys.path:
     sys.path.append(str(src_path))
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from contextlib import asynccontextmanager
 
@@ -86,6 +87,15 @@ app = FastAPI(
     description="Multi-tenant Google Workspace MCP Server - Modular Monolith Architecture",
     version="2.0.0",
     lifespan=lifespan
+)
+
+# Configure CORS - Allow all origins for development/ngrok
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # In production, replace with specific origins
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # Add middleware

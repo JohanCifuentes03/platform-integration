@@ -76,10 +76,17 @@ async def list_accounts(
     """
     List all Google accounts for a tenant.
     """
+    tenant_repo = TenantRepository(db)
     identity_repo = IdentityRepository(db)
     session_repo = SessionRepository(db)
     
-    identities = identity_repo.get_by_tenant(tenant_id)
+    # Look up tenant by name to get UUID
+    tenant = tenant_repo.get_by_name(tenant_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
+    
+    # Get identities using the tenant UUID
+    identities = identity_repo.get_by_tenant(str(tenant.id))
     
     accounts = []
     for identity in identities:
@@ -97,6 +104,7 @@ async def list_accounts(
         tenant_id=tenant_id,
         accounts=accounts
     )
+
 
 
 @router.delete("/accounts/{identity_id}")
