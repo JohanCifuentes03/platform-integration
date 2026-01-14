@@ -1,8 +1,8 @@
 """
 Identity API Routes
 
-FastAPI routes for OAuth, accounts, and integrations.
-Sessions endpoints have been deprecated - use Integrations instead.
+FastAPI routes for OAuth, accounts, integrations, and tenants.
+Full CRUD support for MVP.
 """
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
@@ -34,6 +34,10 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/identity", tags=["identity"])
 
 
+# ============================================
+# OAuth Endpoints
+# ============================================
+
 @router.post("/authorize", response_model=AuthorizeResponse)
 async def create_authorization_url(
     request: AuthorizeRequest,
@@ -43,12 +47,10 @@ async def create_authorization_url(
     Start OAuth 2.1 flow for a specific service.
     
     Creates tenant if it doesn't exist, then returns Google OAuth URL.
-    The service parameter determines which scopes to request.
     """
     oauth_service = OAuthService()
     tenant_repo = TenantRepository(db)
     
-    # Create tenant if doesn't exist
     tenant = tenant_repo.get_by_name(request.tenant_id)
     if not tenant:
         tenant = Tenant(
@@ -60,7 +62,6 @@ async def create_authorization_url(
         tenant_repo.create(tenant)
         logger.info(f"Created new tenant: {request.tenant_id}")
     
-    # Generate OAuth URL with service and tools
     auth_url = oauth_service.create_authorization_url(
         tenant_id=request.tenant_id,
         service=request.service,
@@ -69,6 +70,91 @@ async def create_authorization_url(
     
     return AuthorizeResponse(authorization_url=auth_url)
 
+
+# ============================================
+# Tenant Endpoints
+# ============================================
+
+@router.get("/tenants")
+async def list_tenants(db: Session = Depends(get_db)):
+    """
+    List all tenants.
+    """
+    tenant_repo = TenantRepository(db)
+    tenants = tenant_repo.get_all()
+    
+    return {
+        "tenants": [
+            {
+                "id": str(t.id),
+                "name": t.name,
+                "created_at": t.created_at,
+                "is_active": t.is_active
+            }
+            for t in tenants
+        ]
+    }
+
+
+@router.get("/tenants/{tenant_id}")
+async def get_tenant(
+    tenant_id: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Get tenant details by ID or name.
+    """
+    tenant_repo = TenantRepository(db)
+    account_repo = AccountRepository(db)
+    
+    # Try by name first, then by ID
+    tenant = tenant_repo.get_by_name(tenant_id)
+    if not tenant:
+        tenant = tenant_repo.get_by_id(tenant_id)
+    
+    if not tenant:
+        raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
+    
+    # Count accounts
+    accounts = account_repo.get_by_tenant(str(tenant.id))
+    
+    return {
+        "id": str(tenant.id),
+        "name": tenant.name,
+        "created_at": tenant.created_at,
+        "is_active": tenant.is_active,
+        "accounts_count": len(accounts)
+    }
+
+
+@router.delete("/tenants/{tenant_id}")
+async def delete_tenant(
+    tenant_id: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Delete a tenant and all associated accounts/integrations.
+    """
+    tenant_repo = TenantRepository(db)
+    
+    tenant = tenant_repo.get_by_name(tenant_id)
+    if not tenant:
+        tenant = tenant_repo.get_by_id(tenant_id)
+    
+    if not tenant:
+        raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
+    
+    success = tenant_repo.delete(str(tenant.id))
+    if not success:
+        raise HTTPException(status_code=500, detail="Failed to delete tenant")
+    
+    logger.info(f"Deleted tenant: {tenant_id}")
+    return {"message": f"Tenant {tenant_id} deleted"}
+
+
+# ============================================
+# Account Endpoints
+# ============================================
 
 @router.get("/accounts", response_model=AccountListResponse)
 async def list_accounts(
@@ -82,17 +168,14 @@ async def list_accounts(
     account_repo = AccountRepository(db)
     integration_repo = IntegrationRepository(db)
     
-    # Look up tenant by name to get UUID
     tenant = tenant_repo.get_by_name(tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
     
-    # Get accounts using the tenant UUID
     accounts_list = account_repo.get_by_tenant(str(tenant.id))
     
     accounts = []
     for account in accounts_list:
-        # Count active integrations as "sessions"
         integrations = integration_repo.get_by_account(str(account.id))
         active_integrations = sum(1 for i in integrations if i.is_active)
         
@@ -109,19 +192,66 @@ async def list_accounts(
     )
 
 
-@router.delete("/accounts/{identity_id}")
-async def delete_account(
-    identity_id: str,
+@router.get("/accounts/{account_id}")
+async def get_account(
+    account_id: str,
     db: Session = Depends(get_db)
 ):
     """
-    Remove a Google account from tenant.
-    
-    This will cascade delete all integrations for this account.
+    Get account details by ID.
     """
-    # TODO: Implement delete
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    account_repo = AccountRepository(db)
+    integration_repo = IntegrationRepository(db)
+    
+    account = account_repo.get_by_id(account_id)
+    if not account:
+        raise HTTPException(status_code=404, detail=f"Account {account_id} not found")
+    
+    integrations = integration_repo.get_by_account(account_id)
+    
+    return {
+        "id": str(account.id),
+        "tenant_id": str(account.tenant_id),
+        "email": account.email,
+        "created_at": account.created_at,
+        "updated_at": account.updated_at,
+        "integrations": [
+            {
+                "id": str(i.id),
+                "service": i.service,
+                "is_active": i.is_active,
+                "tools": i.tools or []
+            }
+            for i in integrations
+        ]
+    }
 
+
+@router.delete("/accounts/{account_id}")
+async def delete_account(
+    account_id: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Delete a Google account and all its integrations.
+    """
+    account_repo = AccountRepository(db)
+    
+    account = account_repo.get_by_id(account_id)
+    if not account:
+        raise HTTPException(status_code=404, detail=f"Account {account_id} not found")
+    
+    success = account_repo.delete(account_id)
+    if not success:
+        raise HTTPException(status_code=500, detail="Failed to delete account")
+    
+    logger.info(f"Deleted account: {account_id}")
+    return {"message": f"Account {account_id} deleted"}
+
+
+# ============================================
+# Integration Endpoints
+# ============================================
 
 @router.get("/integrations")
 async def list_integrations(
@@ -130,22 +260,17 @@ async def list_integrations(
 ):
     """
     List all integrations for a tenant.
-    
-    Returns all MCP integrations with their tools and mcp_token.
     """
     tenant_repo = TenantRepository(db)
     account_repo = AccountRepository(db)
     integration_repo = IntegrationRepository(db)
     
-    # Look up tenant by name
     tenant = tenant_repo.get_by_name(tenant_id)
     if not tenant:
         raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
     
-    # Get all accounts for tenant
     accounts = account_repo.get_by_tenant(str(tenant.id))
     
-    # Get all integrations for each account
     integrations = []
     for account in accounts:
         account_integrations = integration_repo.get_by_account(str(account.id))
@@ -163,4 +288,61 @@ async def list_integrations(
             ))
     
     return IntegrationListResponse(integrations=integrations)
+
+
+@router.get("/integrations/{integration_id}")
+async def get_integration(
+    integration_id: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Get integration details by ID.
+    """
+    integration_repo = IntegrationRepository(db)
+    account_repo = AccountRepository(db)
+    
+    integration = integration_repo.get_by_id(integration_id)
+    if not integration:
+        raise HTTPException(status_code=404, detail=f"Integration {integration_id} not found")
+    
+    account = account_repo.get_by_id(str(integration.account_id))
+    
+    external_url = os.getenv("WORKSPACE_EXTERNAL_URL", "http://localhost:8000")
+    mcp_url = f"{external_url}/mcp?token={integration.mcp_token}"
+    
+    return {
+        "id": str(integration.id),
+        "account_id": str(integration.account_id),
+        "email": account.email if account else None,
+        "service": integration.service,
+        "mcp_token": integration.mcp_token,
+        "mcp_url": mcp_url,
+        "tools": integration.tools or [],
+        "created_at": integration.created_at,
+        "expires_at": integration.expires_at,
+        "is_active": integration.is_active
+    }
+
+
+@router.delete("/integrations/{integration_id}")
+async def delete_integration(
+    integration_id: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Delete/revoke an integration.
+    """
+    integration_repo = IntegrationRepository(db)
+    
+    integration = integration_repo.get_by_id(integration_id)
+    if not integration:
+        raise HTTPException(status_code=404, detail=f"Integration {integration_id} not found")
+    
+    success = integration_repo.delete(integration_id)
+    if not success:
+        raise HTTPException(status_code=500, detail="Failed to delete integration")
+    
+    logger.info(f"Deleted integration: {integration_id}")
+    return {"message": f"Integration {integration_id} deleted"}
+
 

@@ -49,6 +49,20 @@ class TenantRepository:
         self.db.refresh(model)
         return self._to_entity(model)
     
+    def get_all(self) -> List[Tenant]:
+        """Get all tenants"""
+        models = self.db.query(TenantModel).all()
+        return [self._to_entity(m) for m in models]
+    
+    def delete(self, tenant_id: str) -> bool:
+        """Delete tenant and cascade to accounts/integrations"""
+        model = self.db.query(TenantModel).filter_by(id=tenant_id).first()
+        if not model:
+            return False
+        self.db.delete(model)
+        self.db.commit()
+        return True
+    
     def _to_entity(self, model: TenantModel) -> Tenant:
         """Convert model to entity"""
         return Tenant(
@@ -130,6 +144,15 @@ class AccountRepository:
         self.db.commit()
         self.db.refresh(model)
         return self._to_entity(model)
+    
+    def delete(self, account_id: str) -> bool:
+        """Delete account and cascade to integrations"""
+        model = self.db.query(AccountModel).filter_by(id=account_id).first()
+        if not model:
+            return False
+        self.db.delete(model)
+        self.db.commit()
+        return True
     
     def _to_entity(self, model: AccountModel) -> Account:
         """Convert model to entity"""
@@ -234,11 +257,20 @@ class IntegrationRepository:
         return [t.tool_name for t in tools]
     
     def revoke(self, integration_id: str) -> bool:
-        """Revoke an integration"""
+        """Revoke an integration (soft delete)"""
         model = self.db.query(IntegrationModel).filter_by(id=integration_id).first()
         if not model:
             return False
         model.is_active = False
+        self.db.commit()
+        return True
+    
+    def delete(self, integration_id: str) -> bool:
+        """Delete an integration (hard delete)"""
+        model = self.db.query(IntegrationModel).filter_by(id=integration_id).first()
+        if not model:
+            return False
+        self.db.delete(model)
         self.db.commit()
         return True
     

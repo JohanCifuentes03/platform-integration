@@ -65,14 +65,36 @@ curl http://localhost:8000/management/health
 
 ## 📡 API Endpoints
 
-### Identity API
+### Identity API - OAuth
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/identity/authorize` | POST | Start OAuth flow with service/tools |
 | `/identity/callback` | GET | OAuth callback (automatic) |
-| `/identity/accounts` | GET | List accounts for tenant |
-| `/identity/integrations` | GET | List integrations for tenant |
+
+### Identity API - Tenants
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/identity/tenants` | GET | List all tenants |
+| `/identity/tenants/{id}` | GET | Get tenant details |
+| `/identity/tenants/{id}` | DELETE | Delete tenant (cascade) |
+
+### Identity API - Accounts
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/identity/accounts?tenant_id=` | GET | List accounts for tenant |
+| `/identity/accounts/{id}` | GET | Get account details |
+| `/identity/accounts/{id}` | DELETE | Delete account (cascade) |
+
+### Identity API - Integrations
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/identity/integrations?tenant_id=` | GET | List integrations for tenant |
+| `/identity/integrations/{id}` | GET | Get integration details + mcp_url |
+| `/identity/integrations/{id}` | DELETE | Delete/revoke integration |
 
 ### Tools Discovery API
 
