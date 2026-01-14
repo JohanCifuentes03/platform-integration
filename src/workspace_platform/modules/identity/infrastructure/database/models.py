@@ -108,7 +108,3 @@ class IntegrationToolModel(Base):
     # Relationships
     integration = relationship("IntegrationModel", back_populates="tools")
 
-
-# Backward compatibility aliases (for migration period)
-IdentityModel = AccountModel
-SessionTokenModel = IntegrationModel  # Temporary alias for migration

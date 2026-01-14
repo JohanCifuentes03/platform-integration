@@ -10,8 +10,8 @@ from typing import Optional
 class Settings(BaseSettings):
     """Application settings"""
     
-    # Database
-    database_url: str = "sqlite:///workspace.db"
+    # Database (required - set via DATABASE_URL env var)
+    database_url: str
     
     # Google OAuth
     google_oauth_client_id: str

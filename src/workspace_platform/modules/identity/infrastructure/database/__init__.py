@@ -4,15 +4,9 @@ from .models import (
     AccountModel, 
     IntegrationModel, 
     IntegrationToolModel,
-    # Backward compatibility aliases
-    IdentityModel,
-    SessionTokenModel,
 )
 from .repositories import (
     TenantRepository, 
-    IdentityRepository, 
-    SessionRepository,
-    # New repositories
     AccountRepository,
     IntegrationRepository,
     Account,
@@ -20,18 +14,18 @@ from .repositories import (
 )
 
 __all__ = [
+    # Models
     "TenantModel",
     "AccountModel",
     "IntegrationModel",
     "IntegrationToolModel",
-    "IdentityModel", 
-    "SessionTokenModel",
+    # Repositories
     "TenantRepository",
-    "IdentityRepository",
-    "SessionRepository",
     "AccountRepository",
     "IntegrationRepository",
+    # Entities
     "Account",
     "Integration",
 ]
+
 
