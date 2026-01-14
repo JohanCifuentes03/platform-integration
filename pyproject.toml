@@ -23,7 +23,8 @@ dependencies = [
  "cryptography>=45.0.0",
  "sqlalchemy>=2.0.0",
  "passlib[bcrypt]>=1.7.4",
- "psycopg2-binary>=2.9.9",  # PostgreSQL driver
+ "psycopg2-binary>=2.9.9",
+ "alembic>=1.13.0",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",

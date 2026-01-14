@@ -5,18 +5,18 @@ Handles OAuth 2.1 flow logic.
 Migrated from auth/oauth_flow.py - OAuth 2.1 only.
 """
 import os
+import json
 from typing import Optional, List
 from google_auth_oauthlib.flow import Flow
 from google.oauth2.credentials import Credentials
 from workspace_platform.shared.services import get_logger
+from workspace_platform.modules.mcp.domain.registry import (
+    get_scopes_for_service,
+    get_tool_ids_for_service,
+    validate_tools,
+)
 
 logger = get_logger(__name__)
-
-
-# Import scopes
-from workspace_platform.modules.mcp.domain.scopes import get_scopes_for_tools
-
-DEFAULT_SCOPES = get_scopes_for_tools()
 
 
 class OAuthService:
@@ -41,20 +41,35 @@ class OAuthService:
     def create_authorization_url(
         self,
         tenant_id: str,
+        service: str,
+        tools: Optional[List[str]] = None,
         user_email: Optional[str] = None,
-        scopes: Optional[List[str]] = None
     ) -> str:
         """
         Create OAuth authorization URL.
         
         Args:
             tenant_id: Tenant identifier
+            service: Service to authorize (gmail, sheets, calendar, etc.)
+            tools: Optional list of specific tools to enable (uses all if not provided)
             user_email: Optional email hint
-            scopes: Optional custom scopes (uses DEFAULT_SCOPES if not provided)
         
         Returns:
             Authorization URL for user to visit
         """
+        # Validate service and tools
+        if tools and not validate_tools(service, tools):
+            raise ValueError(f"Invalid tools for service {service}")
+        
+        # Get scopes for the service (all scopes for the service)
+        scopes = get_scopes_for_service(service)
+        if not scopes:
+            raise ValueError(f"Unknown service: {service}")
+        
+        # If no tools specified, use all tools for the service
+        if not tools:
+            tools = get_tool_ids_for_service(service)
+        
         # Build client config
         client_config = {
             "web": {
@@ -65,31 +80,32 @@ class OAuthService:
             }
         }
         
-        # Use provided scopes or defaults
-        scopes_to_use = scopes or DEFAULT_SCOPES
-        
         # Create flow
         flow = Flow.from_client_config(
             client_config,
-            scopes=scopes_to_use,
+            scopes=scopes,
             redirect_uri=self.get_redirect_uri()
         )
         
-        # Build state parameter
-        state = tenant_id
-        if user_email:
-            state = f"{tenant_id}:{user_email}"
+        # Build state parameter: tenant:service:tools_json
+        # Using JSON for tools to handle the list properly
+        state_data = {
+            "tenant_id": tenant_id,
+            "service": service,
+            "tools": tools
+        }
+        import base64
+        state = base64.urlsafe_b64encode(json.dumps(state_data).encode()).decode()
         
         # Generate authorization URL
         auth_url, _ = flow.authorization_url(
             access_type='offline',           # Get refresh token
-            include_granted_scopes='true',
             state=state,
             prompt='consent'                 # Force consent for refresh token
         )
         
         logger.info(
-            f"Created OAuth URL for tenant={tenant_id}, scopes={len(scopes_to_use)}"
+            f"Created OAuth URL for tenant={tenant_id}, service={service}, tools={len(tools)}"
         )
         
         return auth_url
@@ -104,34 +120,46 @@ class OAuthService:
         
         Args:
             code: Authorization code from callback
-            scopes: Scopes to request (uses DEFAULT_SCOPES if not provided)
+            scopes: Scopes (not used for validation, only for flow creation)
         
         Returns:
             Google Credentials object
         """
-        # Build client config
-        client_config = {
-            "web": {
+        import requests
+        
+        # Exchange code directly via token endpoint to avoid scope validation issues
+        # Google may return more scopes than requested (previously granted scopes)
+        token_response = requests.post(
+            "https://oauth2.googleapis.com/token",
+            data={
                 "client_id": self.client_id,
                 "client_secret": self.client_secret,
-                "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-                "token_uri": "https://oauth2.googleapis.com/token",
+                "code": code,
+                "grant_type": "authorization_code",
+                "redirect_uri": self.get_redirect_uri(),
             }
-        }
-        
-        # Use provided scopes or defaults
-        scopes_to_use = scopes or DEFAULT_SCOPES
-        
-        # Create flow
-        flow = Flow.from_client_config(
-            client_config,
-            scopes=scopes_to_use,
-            redirect_uri=self.get_redirect_uri()
         )
         
-        # Fetch token
-        flow.fetch_token(code=code)
+        if token_response.status_code != 200:
+            raise ValueError(f"Token exchange failed: {token_response.text}")
+        
+        token_data = token_response.json()
+        
+        # Create credentials from token data
+        from google.oauth2.credentials import Credentials
+        credentials = Credentials(
+            token=token_data["access_token"],
+            refresh_token=token_data.get("refresh_token"),
+            token_uri="https://oauth2.googleapis.com/token",
+            client_id=self.client_id,
+            client_secret=self.client_secret,
+        )
+        
+        # Set expiry if provided
+        if "expires_in" in token_data:
+            from datetime import datetime, timedelta
+            credentials.expiry = datetime.utcnow() + timedelta(seconds=token_data["expires_in"])
         
         logger.info("Exchanged code for credentials")
         
-        return flow.credentials
+        return credentials

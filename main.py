@@ -24,6 +24,7 @@ from contextlib import asynccontextmanager
 
 from workspace_platform.shared.database import init_db
 from workspace_platform.shared.middleware import SessionTokenMiddleware
+from workspace_platform.shared.middleware.mcp_tool_filter import MCPToolFilterMiddleware
 from workspace_platform.shared.services import get_logger
 from workspace_platform.modules.identity import router as identity_router
 from workspace_platform.modules.management import router as management_router
@@ -60,6 +61,10 @@ async def lifespan(app: FastAPI):
     import workspace_platform.modules.mcp.infrastructure.tools.gtasks
     import workspace_platform.modules.mcp.infrastructure.tools.gsearch
     logger.info("✅ MCP tools registered")
+    
+    # Add MCP-level middleware for tool filtering
+    mcp_server.add_middleware(MCPToolFilterMiddleware())
+    logger.info("✅ MCP tool filter middleware added")
     
     # Create MCP ASGI app AFTER tools are registered
     mcp_asgi_app = mcp_server.http_app(path='/mcp')
@@ -98,7 +103,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Add middleware
+# Add HTTP middleware for session token validation
+# Note: MCPToolFilterMiddleware is added to FastMCP server, not here
 app.add_middleware(SessionTokenMiddleware)
 
 # Include routers

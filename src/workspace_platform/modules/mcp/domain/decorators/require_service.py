@@ -122,6 +122,17 @@ def require_google_service(service_type: str, scope_key: str):
                 if not hasattr(request.state, "authenticated") or not request.state.authenticated:
                     raise AuthenticationError(f"[{tool_name}] Not authenticated")
                 
+                # Check if tool is in allowed_tools (if filtering is enabled)
+                allowed_tools = getattr(request.state, "allowed_tools", None)
+                if allowed_tools is not None and len(allowed_tools) > 0:
+                    if tool_name not in allowed_tools:
+                        logger.warning(f"[{tool_name}] Tool not authorized. Allowed: {allowed_tools}")
+                        raise AuthenticationError(
+                            f"Tool '{tool_name}' is not enabled for this integration. "
+                            f"Authorized tools: {', '.join(allowed_tools)}"
+                        )
+                    logger.info(f"[{tool_name}] ✅ Tool authorized")
+                
                 # Get credentials from request state (injected by middleware)
                 user_email = getattr(request.state, "user_email", None)
                 access_token = getattr(request.state, "google_access_token", None)

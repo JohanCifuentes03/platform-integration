@@ -58,8 +58,11 @@ class SessionTokenMiddleware(BaseHTTPMiddleware):
             request.state.google_token_uri = user_data.get("token_uri")
             request.state.google_client_id = user_data.get("client_id")
             request.state.google_client_secret = user_data.get("client_secret")
+            # New: tool filtering
+            request.state.service = user_data.get("service")
+            request.state.allowed_tools = user_data.get("allowed_tools", [])
             
-            logger.info(f"✅ Authenticated MCP request: {user_data['user_email']}")
+            logger.info(f"✅ Authenticated MCP request: {user_data['user_email']}, allowed_tools: {len(request.state.allowed_tools)}")
             
         except Exception as e:
             logger.error(f"Error validating token: {e}")

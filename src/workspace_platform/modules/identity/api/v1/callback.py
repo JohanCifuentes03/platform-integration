@@ -1,24 +1,29 @@
 """
 OAuth Callback Handler
 
-Handles Google OAuth callback and creates Identity.
+Handles Google OAuth callback and creates Account/Integration.
 Added to Identity module API routes.
 """
 from fastapi import APIRouter, Query, HTTPException, Depends
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 from uuid import uuid4
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
+import base64
+import os
 
 from workspace_platform.shared.database import get_db
 from workspace_platform.shared.services import get_logger
 from workspace_platform.modules.identity.domain.services.oauth_service import OAuthService
 from workspace_platform.modules.identity.infrastructure.database import (
     TenantRepository,
-    IdentityRepository
+    AccountRepository,
+    IntegrationRepository,
+    Account,
+    Integration,
 )
-from workspace_platform.modules.identity.domain.entities import Identity
+from workspace_platform.modules.mcp.domain.registry import get_scopes_for_service
 
 logger = get_logger(__name__)
 
@@ -28,24 +33,33 @@ router = APIRouter(prefix="/identity", tags=["identity"])
 @router.get("/callback")
 async def oauth_callback(
     code: str = Query(..., description="Authorization code"),
-    state: str = Query(..., description="State (tenant_id)"),
+    state: str = Query(..., description="State (base64 encoded JSON)"),
     db: Session = Depends(get_db)
 ):
     """
     OAuth 2.1 callback endpoint.
     
-    Exchanges code for credentials and creates Identity.
+    Exchanges code for credentials and creates Account/Integration.
+    State format: base64({tenant_id, service, tools})
     """
     try:
-        # Parse state (tenant_id or tenant_id:email)
-        parts = state.split(":", 1)
-        tenant_id = parts[0]
+        # Decode state (base64 JSON with tenant_id, service, tools)
+        try:
+            state_json = base64.urlsafe_b64decode(state.encode()).decode()
+            state_data = json.loads(state_json)
+            tenant_id = state_data["tenant_id"]
+            service = state_data["service"]
+            tools = state_data.get("tools", [])
+        except Exception as e:
+            logger.error(f"Failed to decode state: {e}")
+            raise HTTPException(status_code=400, detail="Invalid state parameter")
         
-        logger.info(f"OAuth callback for tenant: {tenant_id}")
+        logger.info(f"OAuth callback for tenant={tenant_id}, service={service}, tools={len(tools)}")
         
         # Exchange code for credentials
         oauth_service = OAuthService()
-        credentials = oauth_service.exchange_code_for_credentials(code)
+        scopes = get_scopes_for_service(service)
+        credentials = oauth_service.exchange_code_for_credentials(code, scopes=scopes)
         
         # Get user info
         from googleapiclient.discovery import build
@@ -58,47 +72,66 @@ async def oauth_callback(
         
         logger.info(f"User authenticated: {user_email}")
         
-        # Check if identity already exists
-        identity_repo = IdentityRepository(db)
-        existing = identity_repo.get_by_email(tenant_id, user_email)
+        # Get tenant
+        tenant_repo = TenantRepository(db)
+        tenant = tenant_repo.get_by_name(tenant_id)
+        if not tenant:
+            raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
         
-        if existing:
-            # Update existing identity
-            existing.access_token = credentials.token
-            existing.refresh_token = credentials.refresh_token
-            existing.token_uri = credentials.token_uri
-            existing.client_id = credentials.client_id
-            existing.client_secret = credentials.client_secret
-            existing.scopes = credentials.scopes
-            existing.expiry = credentials.expiry
-            
-            identity = identity_repo.update(existing)
-            logger.info(f"Updated existing identity: {existing.id}")
-        else:
-            # Create new identity
-            tenant_repo = TenantRepository(db)
-            tenant = tenant_repo.get_by_name(tenant_id)
-            
-            if not tenant:
-                raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
-            
-            identity = Identity(
+        # Get or create Account
+        account_repo = AccountRepository(db)
+        account = account_repo.get_by_email(str(tenant.id), user_email)
+        
+        if not account:
+            account = Account(
                 id=uuid4(),
                 tenant_id=tenant.id,
-                user_email=user_email,
+                email=user_email,
+                created_at=datetime.utcnow()
+            )
+            account = account_repo.create(account)
+            logger.info(f"Created new account: {account.id}")
+        else:
+            logger.info(f"Found existing account: {account.id}")
+        
+        # Check if integration for this service already exists
+        integration_repo = IntegrationRepository(db)
+        existing_integration = integration_repo.get_by_account_and_service(str(account.id), service)
+        
+        if existing_integration:
+            # Update tokens on existing integration
+            integration_repo.update_tokens(
+                str(existing_integration.id),
+                credentials.token,
+                credentials.refresh_token,
+                credentials.expiry
+            )
+            integration = existing_integration
+            logger.info(f"Updated existing integration: {integration.id}")
+        else:
+            # Create new integration
+            external_url = os.getenv("WORKSPACE_EXTERNAL_URL", "http://localhost:8000")
+            mcp_token = str(uuid4())
+            
+            integration = Integration(
+                id=uuid4(),
+                account_id=account.id,
+                service=service,
+                mcp_token=mcp_token,
                 access_token=credentials.token,
                 refresh_token=credentials.refresh_token,
-                token_uri=credentials.token_uri,
-                client_id=credentials.client_id,
-                client_secret=credentials.client_secret,
-                scopes=credentials.scopes,
-                expiry=credentials.expiry,
+                token_expiry=credentials.expiry,
+                tools=tools,
                 created_at=datetime.utcnow(),
-                updated_at=datetime.utcnow()
+                expires_at=datetime.utcnow() + timedelta(days=365),
+                is_active=True
             )
-            
-            identity = identity_repo.create(identity)
-            logger.info(f"Created new identity: {identity.id}")
+            integration = integration_repo.create(integration)
+            logger.info(f"Created new integration: {integration.id}")
+        
+        # Build MCP URL
+        external_url = os.getenv("WORKSPACE_EXTERNAL_URL", "http://localhost:8000")
+        mcp_url = f"{external_url}/mcp?token={integration.mcp_token}"
         
         # Return success page with postMessage
         html_content = f"""
@@ -226,7 +259,11 @@ async def oauth_callback(
                     window.opener.postMessage(
                         {{
                             status: 'success',
-                            identity_id: '{identity.id}',
+                            integration_id: '{integration.id}',
+                            account_id: '{account.id}',
+                            service: '{service}',
+                            mcp_token: '{integration.mcp_token}',
+                            mcp_url: '{mcp_url}',
                             user_email: '{user_email}',
                             tenant_id: '{tenant_id}'
                         }},
