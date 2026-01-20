@@ -7,7 +7,7 @@ from typing import Optional, List
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from uuid import UUID
-from datetime import datetime, timezone
+from datetime import datetime
 
 from workspace_platform.shared.repositories import BaseRepository
 from workspace_platform.modules.identity.domain.entities import Integration
@@ -69,7 +69,7 @@ class IntegrationRepository(BaseRepository[IntegrationModel]):
             "access_token": self.encryption.encrypt(integration.access_token) if integration.access_token else None,
             "refresh_token": self.encryption.encrypt(integration.refresh_token) if integration.refresh_token else None,
             "token_expiry": integration.token_expiry,
-            "created_at": integration.created_at or datetime.now(timezone.utc),
+            "created_at": integration.created_at or datetime.utcnow(),
             "expires_at": integration.expires_at,
             "is_active": integration.is_active
         })

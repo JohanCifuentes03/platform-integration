@@ -157,8 +157,8 @@ class OAuthService:
         
         # Set expiry if provided
         if "expires_in" in token_data:
-            from datetime import datetime, timedelta, timezone
-            credentials.expiry = datetime.now(timezone.utc) + timedelta(seconds=token_data["expires_in"])
+            from datetime import datetime, timedelta
+            credentials.expiry = datetime.utcnow() + timedelta(seconds=token_data["expires_in"])
         
         logger.info("Exchanged code for credentials")
         

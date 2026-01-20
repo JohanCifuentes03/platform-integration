@@ -7,7 +7,7 @@ from fastapi import APIRouter, Query, HTTPException, Depends
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import uuid4
-from datetime import datetime, timezone
+from datetime import datetime
 
 from workspace_platform.shared.database import get_db
 from workspace_platform.shared.services import get_logger
@@ -47,7 +47,7 @@ async def create_authorization_url(
         tenant = Tenant(
             id=uuid4(),
             name=request.tenant_id,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.utcnow(),
             is_active=True
         )
         await tenant_repo.create(tenant)

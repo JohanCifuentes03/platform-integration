@@ -7,7 +7,7 @@ Orchestrates repositories and external OAuth services.
 import base64
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Optional, Dict, List, Any
 from uuid import uuid4
 
@@ -126,7 +126,7 @@ class IdentityService:
                 id=uuid4(),
                 tenant_id=tenant.id,
                 email=user_email,
-                created_at=datetime.now(timezone.utc)
+                created_at=datetime.utcnow()
             )
             account = await self.account_repo.create(account)
             logger.info(f"Created new account: {account.id}")
@@ -161,8 +161,8 @@ class IdentityService:
                 refresh_token=credentials.refresh_token,
                 token_expiry=credentials.expiry,
                 tools=tools,
-                created_at=datetime.now(timezone.utc),
-                expires_at=datetime.now(timezone.utc) + timedelta(days=365),
+                created_at=datetime.utcnow(),
+                expires_at=datetime.utcnow() + timedelta(days=365),
                 is_active=True
             )
             
