@@ -1,25 +1,66 @@
 """
-OAuth Callback Handler
+OAuth Endpoints
 
-Handles Google OAuth callback and creates Account/Integration.
-Added to Identity module API routes.
+Handles OAuth 2.1 authorization flow for Google Workspace services.
 """
 from fastapi import APIRouter, Query, HTTPException, Depends
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import uuid4
-from datetime import datetime, timedelta
-import json
-import base64
-import os
+from datetime import datetime
 
 from workspace_platform.shared.database import get_db
 from workspace_platform.shared.services import get_logger
+from workspace_platform.modules.identity.api.v1.schemas.oauth import (
+    AuthorizeRequest,
+    AuthorizeResponse
+)
 from workspace_platform.modules.identity.domain.services.identity_service import IdentityService
+from workspace_platform.modules.identity.infrastructure.repositories import TenantRepository
+from workspace_platform.modules.identity.domain.entities import Tenant
 
 logger = get_logger(__name__)
 
-router = APIRouter(prefix="/identity", tags=["identity"])
+router = APIRouter()
+
+
+@router.post("/authorize", response_model=AuthorizeResponse)
+async def create_authorization_url(
+    request: AuthorizeRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Start OAuth 2.1 flow for a specific service.
+    
+    Creates tenant if it doesn't exist (implicit registration), 
+    then returns OAuth URL.
+    """
+    # Initialize service
+    identity_service = IdentityService(db)
+    
+    # Ensure tenant exists (implicit creation)
+    # NOTE: Using repo directly here for tenant creation is acceptable
+    # since this is a simple CRUD operation without business logic
+    tenant_repo = TenantRepository(db)
+    tenant = await tenant_repo.get_by_name(request.tenant_id)
+    if not tenant:
+        tenant = Tenant(
+            id=uuid4(),
+            name=request.tenant_id,
+            created_at=datetime.utcnow(),
+            is_active=True
+        )
+        await tenant_repo.create(tenant)
+        logger.info(f"Created new tenant: {request.tenant_id}")
+    
+    # Call service for business logic
+    auth_url = await identity_service.initiate_integration(
+        tenant_id=request.tenant_id,
+        service=request.service,
+        tools=request.tools if request.tools else None
+    )
+    
+    return AuthorizeResponse(authorization_url=auth_url)
 
 
 @router.get("/callback")
@@ -38,15 +79,10 @@ async def oauth_callback(
         # Initialize service
         identity_service = IdentityService(db)
         
-        # Complete integration flow
+        # Complete integration flow (all business logic in service)
         integration = await identity_service.complete_integration(code, state)
         
-        # Prepare data for response
-        # We need to reconstruct some context for the success page
-        # Getting account and tenant names requires a bit more queries or 
-        # we can just return what we have.
-        # The success page needs: user_email, account_id, tenant_id, service, mcp_token
-        
+        # Get account and tenant for response
         account = await identity_service.account_repo.get_by_id(str(integration.account_id))
         tenant = await identity_service.tenant_repo.get_by_id(str(account.tenant_id))
         
@@ -54,8 +90,8 @@ async def oauth_callback(
         tenant_id = tenant.name
         service = integration.service
         
-        
         # Build MCP URL
+        import os
         external_url = os.getenv("WORKSPACE_EXTERNAL_URL", "http://localhost:8000")
         mcp_url = f"{external_url}/mcp?token={integration.mcp_token}"
         
@@ -180,7 +216,6 @@ async def oauth_callback(
             </div>
             
             <script>
-                // Send data to parent window using postMessage
                 if (window.opener) {{
                     window.opener.postMessage(
                         {{
@@ -193,10 +228,9 @@ async def oauth_callback(
                             user_email: '{user_email}',
                             tenant_id: '{tenant_id}'
                         }},
-                        '*' // In production, specify exact origin
+                        '*'
                     );
                     
-                    // Close popup after sending message
                     setTimeout(() => {{
                         window.close();
                     }}, 2000);
@@ -301,7 +335,6 @@ async def oauth_callback(
             </div>
             
             <script>
-                // Send error to parent window using postMessage
                 if (window.opener) {{
                     window.opener.postMessage(
                         {{
@@ -323,4 +356,3 @@ async def oauth_callback(
         """
         
         return HTMLResponse(content=error_html, status_code=500)
-

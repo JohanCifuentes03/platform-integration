@@ -1,45 +1,23 @@
 """
-Tools Discovery API Routes
+Service Discovery Endpoints
 
-Endpoints for discovering available services and tools.
+Endpoints for listing available services and tools.
 """
 from fastapi import APIRouter, HTTPException
-from typing import List
-from pydantic import BaseModel
 
+from workspace_platform.modules.mcp.api.v1.schemas.services import (
+    ServiceInfo,
+    ToolInfo,
+    ServiceDetailResponse,
+    ServicesListResponse
+)
 from workspace_platform.modules.mcp.domain.registry import (
     get_all_services,
     get_service,
     get_tools_for_service,
 )
 
-
-router = APIRouter(prefix="/tools", tags=["Tools Discovery"])
-
-
-class ServiceInfo(BaseModel):
-    id: str
-    name: str
-    icon: str
-    description: str
-
-
-class ToolInfo(BaseModel):
-    id: str
-    name: str
-    category: str
-
-
-class ServiceDetailResponse(BaseModel):
-    id: str
-    name: str
-    icon: str
-    description: str
-    tools: List[ToolInfo]
-
-
-class ServicesListResponse(BaseModel):
-    services: List[ServiceInfo]
+router = APIRouter()
 
 
 @router.get("/services", response_model=ServicesListResponse)
@@ -67,7 +45,6 @@ async def get_service_detail(service_id: str):
     return ServiceDetailResponse(
         id=service["id"],
         name=service["name"],
-        icon=service["icon"],
         description=service["description"],
         tools=[ToolInfo(**t) for t in service["tools"]]
     )

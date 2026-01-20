@@ -27,6 +27,7 @@ from workspace_platform.shared.middleware import SessionTokenMiddleware
 from workspace_platform.shared.middleware.mcp_tool_filter import MCPToolFilterMiddleware
 from workspace_platform.shared.services import get_logger
 from workspace_platform.modules.identity import router as identity_router
+from workspace_platform.modules.mcp.api.v1.router import router as mcp_api_router
 from workspace_platform.modules.management import router as management_router
 from workspace_platform.modules.mcp.api import get_mcp_server
 
@@ -111,6 +112,7 @@ app.add_middleware(SessionTokenMiddleware)
 
 # Include routers
 app.include_router(identity_router)
+app.include_router(mcp_api_router)  # Add MCP API router
 app.include_router(management_router)
 
 
