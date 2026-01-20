@@ -21,7 +21,7 @@ from workspace_platform.modules.identity.api.v1.schemas import (
     IntegrationInfo,
     IntegrationListResponse
 )
-from workspace_platform.modules.identity.domain.services.oauth_service import OAuthService
+from workspace_platform.modules.identity.domain.services.identity_service import IdentityService
 from workspace_platform.modules.identity.infrastructure.database import (
     TenantRepository,
     AccountRepository,
@@ -46,11 +46,23 @@ async def create_authorization_url(
     """
     Start OAuth 2.1 flow for a specific service.
     
-    Creates tenant if it doesn't exist, then returns Google OAuth URL.
+    Creates tenant if it doesn't exist (implicit registration), 
+    then returns OAuth URL.
     """
-    oauth_service = OAuthService()
-    tenant_repo = TenantRepository(db)
+    # Initialize service
+    identity_service = IdentityService(db)
     
+    # Ensure tenant exists (implicit registration logic kept here for now, 
+    # or moved to service? ideally moved, but let's keep it simple first)
+    # Actually, let's use the repo here just to ensure tenant exists, 
+    # then call service. 
+    # BETTER: Move implicit tenant creation to service or Keep it here as "Controller" logic?
+    # Strict separation says Controller just calls Service.
+    # Let's move implicit tenant creation to Service? 
+    # No, let's keep it here for now to minimize changes, 
+    # but use IdentityService for the actual URL generation.
+    
+    tenant_repo = TenantRepository(db)
     tenant = await tenant_repo.get_by_name(request.tenant_id)
     if not tenant:
         tenant = Tenant(
@@ -62,7 +74,8 @@ async def create_authorization_url(
         await tenant_repo.create(tenant)
         logger.info(f"Created new tenant: {request.tenant_id}")
     
-    auth_url = oauth_service.create_authorization_url(
+    # Call service to get URL
+    auth_url = await identity_service.initiate_integration(
         tenant_id=request.tenant_id,
         service=request.service,
         tools=request.tools if request.tools else None

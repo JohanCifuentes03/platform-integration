@@ -1,14 +1,21 @@
 # Infrastructure database package
-from .models import (
+# Re-export models from new location
+from workspace_platform.modules.identity.infrastructure.models import (
     TenantModel, 
     AccountModel, 
     IntegrationModel, 
     IntegrationToolModel,
 )
-from .repositories import (
+
+# Re-export repositories from new location
+from workspace_platform.modules.identity.infrastructure.repositories import (
     TenantRepository, 
     AccountRepository,
     IntegrationRepository,
+)
+
+# Re-export entities from domain for backwards compatibility
+from workspace_platform.modules.identity.domain.entities import (
     Account,
     Integration,
 )
@@ -27,5 +34,3 @@ __all__ = [
     "Account",
     "Integration",
 ]
-
-

@@ -15,15 +15,7 @@ import os
 
 from workspace_platform.shared.database import get_db
 from workspace_platform.shared.services import get_logger
-from workspace_platform.modules.identity.domain.services.oauth_service import OAuthService
-from workspace_platform.modules.identity.infrastructure.database import (
-    TenantRepository,
-    AccountRepository,
-    IntegrationRepository,
-    Account,
-    Integration,
-)
-from workspace_platform.modules.mcp.domain.registry import get_scopes_for_service
+from workspace_platform.modules.identity.domain.services.identity_service import IdentityService
 
 logger = get_logger(__name__)
 
@@ -43,91 +35,25 @@ async def oauth_callback(
     State format: base64({tenant_id, service, tools})
     """
     try:
-        # Decode state (base64 JSON with tenant_id, service, tools)
-        try:
-            state_json = base64.urlsafe_b64decode(state.encode()).decode()
-            state_data = json.loads(state_json)
-            tenant_id = state_data["tenant_id"]
-            service = state_data["service"]
-            tools = state_data.get("tools", [])
-        except Exception as e:
-            logger.error(f"Failed to decode state: {e}")
-            raise HTTPException(status_code=400, detail="Invalid state parameter")
+        # Initialize service
+        identity_service = IdentityService(db)
         
-        logger.info(f"OAuth callback for tenant={tenant_id}, service={service}, tools={len(tools)}")
+        # Complete integration flow
+        integration = await identity_service.complete_integration(code, state)
         
-        # Exchange code for credentials
-        oauth_service = OAuthService()
-        scopes = get_scopes_for_service(service)
-        credentials = oauth_service.exchange_code_for_credentials(code, scopes=scopes)
+        # Prepare data for response
+        # We need to reconstruct some context for the success page
+        # Getting account and tenant names requires a bit more queries or 
+        # we can just return what we have.
+        # The success page needs: user_email, account_id, tenant_id, service, mcp_token
         
-        # Get user info
-        from googleapiclient.discovery import build
-        userinfo_service = build('oauth2', 'v2', credentials=credentials)
-        user_info = userinfo_service.userinfo().get().execute()
-        user_email = user_info.get('email')
+        account = await identity_service.account_repo.get_by_id(str(integration.account_id))
+        tenant = await identity_service.tenant_repo.get_by_id(str(account.tenant_id))
         
-        if not user_email:
-            raise HTTPException(status_code=400, detail="Could not get user email")
+        user_email = account.email
+        tenant_id = tenant.name
+        service = integration.service
         
-        logger.info(f"User authenticated: {user_email}")
-        
-        # Get tenant
-        tenant_repo = TenantRepository(db)
-        tenant = await tenant_repo.get_by_name(tenant_id)
-        if not tenant:
-            raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
-        
-        # Get or create Account
-        account_repo = AccountRepository(db)
-        account = await account_repo.get_by_email(str(tenant.id), user_email)
-        
-        if not account:
-            account = Account(
-                id=uuid4(),
-                tenant_id=tenant.id,
-                email=user_email,
-                created_at=datetime.utcnow()
-            )
-            account = await account_repo.create(account)
-            logger.info(f"Created new account: {account.id}")
-        else:
-            logger.info(f"Found existing account: {account.id}")
-        
-        # Check if integration for this service already exists
-        integration_repo = IntegrationRepository(db)
-        existing_integration = await integration_repo.get_by_account_and_service(str(account.id), service)
-        
-        if existing_integration:
-            # Update tokens on existing integration
-            await integration_repo.update_tokens(
-                str(existing_integration.id),
-                credentials.token,
-                credentials.refresh_token,
-                credentials.expiry
-            )
-            integration = existing_integration
-            logger.info(f"Updated existing integration: {integration.id}")
-        else:
-            # Create new integration
-            external_url = os.getenv("WORKSPACE_EXTERNAL_URL", "http://localhost:8000")
-            mcp_token = str(uuid4())
-            
-            integration = Integration(
-                id=uuid4(),
-                account_id=account.id,
-                service=service,
-                mcp_token=mcp_token,
-                access_token=credentials.token,
-                refresh_token=credentials.refresh_token,
-                token_expiry=credentials.expiry,
-                tools=tools,
-                created_at=datetime.utcnow(),
-                expires_at=datetime.utcnow() + timedelta(days=365),
-                is_active=True
-            )
-            integration = await integration_repo.create(integration)
-            logger.info(f"Created new integration: {integration.id}")
         
         # Build MCP URL
         external_url = os.getenv("WORKSPACE_EXTERNAL_URL", "http://localhost:8000")
