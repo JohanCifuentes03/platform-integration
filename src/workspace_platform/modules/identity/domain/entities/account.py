@@ -17,8 +17,8 @@ class Account:
     Represents a Google user linked to a tenant.
     An account can have multiple integrations (services).
     """
-    id: UUID
-    tenant_id: UUID
+    id: str
+    tenant_id: str
     email: str
     created_at: datetime
     updated_at: Optional[datetime] = None

@@ -34,7 +34,7 @@ class TenantRepository(BaseRepository[TenantModel]):
     async def create(self, tenant: Tenant) -> Tenant:
         """Create new tenant"""
         model = await super().create({
-            "id": str(tenant.id),
+            "id": tenant.id,
             "name": tenant.name,
             "created_at": tenant.created_at,
             "is_active": tenant.is_active
@@ -48,9 +48,8 @@ class TenantRepository(BaseRepository[TenantModel]):
     
     def _to_entity(self, model: TenantModel) -> Tenant:
         """Convert model to entity"""
-        from uuid import UUID
         return Tenant(
-            id=UUID(model.id),
+            id=str(model.id),
             name=model.name,
             created_at=model.created_at,
             is_active=model.is_active

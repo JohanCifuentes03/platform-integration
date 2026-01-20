@@ -42,16 +42,16 @@ async def create_authorization_url(
     # NOTE: Using repo directly here for tenant creation is acceptable
     # since this is a simple CRUD operation without business logic
     tenant_repo = TenantRepository(db)
-    tenant = await tenant_repo.get_by_name(request.tenant_id)
+    tenant = await tenant_repo.get_by_id(request.tenant_id)  # Check by ID, not name
     if not tenant:
         tenant = Tenant(
-            id=uuid4(),
-            name=request.tenant_id,
+            id=request.tenant_id,      # Use tenant_id from frontend
+            name=request.tenant_name,  # Use tenant_name from frontend
             created_at=datetime.utcnow(),
             is_active=True
         )
         await tenant_repo.create(tenant)
-        logger.info(f"Created new tenant: {request.tenant_id}")
+        logger.info(f"Created new tenant: {request.tenant_id} ({request.tenant_name})")
     
     # Call service for business logic
     auth_url = await identity_service.initiate_integration(

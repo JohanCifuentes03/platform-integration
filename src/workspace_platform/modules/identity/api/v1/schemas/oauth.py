@@ -9,7 +9,8 @@ from typing import List
 
 class AuthorizeRequest(BaseModel):
     """Request to start OAuth flow"""
-    tenant_id: str = Field(..., description="Tenant identifier")
+    tenant_id: str = Field(..., description="Tenant ID")
+    tenant_name: str = Field(..., description="Tenant name")
     service: str = Field(..., description="Service to authorize (gmail, sheets, calendar, etc.)")
     tools: List[str] = Field(default=[], description="Specific tools to enable (empty = all)")
 

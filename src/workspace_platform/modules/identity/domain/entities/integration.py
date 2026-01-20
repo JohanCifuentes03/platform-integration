@@ -17,8 +17,8 @@ class Integration:
     Represents an active MCP service connection for an account.
     Contains OAuth tokens and list of enabled tools.
     """
-    id: UUID
-    account_id: UUID
+    id: str
+    account_id: str
     service: str
     mcp_token: str
     access_token: Optional[str] = None

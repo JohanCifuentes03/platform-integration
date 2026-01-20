@@ -62,8 +62,8 @@ class IntegrationRepository(BaseRepository[IntegrationModel]):
     async def create(self, integration: Integration) -> Integration:
         """Create new integration"""
         model = await super().create({
-            "id": str(integration.id),
-            "account_id": str(integration.account_id),
+            "id": integration.id,
+            "account_id": integration.account_id,
             "service": integration.service,
             "mcp_token": integration.mcp_token,
             "access_token": self.encryption.encrypt(integration.access_token) if integration.access_token else None,
@@ -74,9 +74,10 @@ class IntegrationRepository(BaseRepository[IntegrationModel]):
             "is_active": integration.is_active
         })
         
-        # Add tools
+        # Add tools (deduplicate to avoid constraint violations)
         if integration.tools:
-            for tool_name in integration.tools:
+            unique_tools = list(set(integration.tools))  # Remove duplicates
+            for tool_name in unique_tools:
                 tool_model = IntegrationToolModel(
                     integration_id=model.id,
                     tool_name=tool_name
@@ -146,8 +147,8 @@ class IntegrationRepository(BaseRepository[IntegrationModel]):
         tools = await self.get_tools(model.id)
         
         return Integration(
-            id=UUID(model.id),
-            account_id=UUID(model.account_id),
+            id=model.id,
+            account_id=model.account_id,
             service=model.service,
             mcp_token=model.mcp_token,
             access_token=self.encryption.decrypt(model.access_token) if model.access_token else None,

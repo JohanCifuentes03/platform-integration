@@ -114,16 +114,16 @@ class IdentityService:
         logger.info(f"User authenticated: {user_email}")
         
         # 4. Get Tenant
-        tenant = await self.tenant_repo.get_by_name(tenant_id)
+        tenant = await self.tenant_repo.get_by_id(tenant_id)
         if not tenant:
             raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
         
         # 5. Get or Create Account
-        account = await self.account_repo.get_by_email(str(tenant.id), user_email)
+        account = await self.account_repo.get_by_email(tenant.id, user_email)
         
         if not account:
             account = Account(
-                id=uuid4(),
+                id=str(uuid4()),
                 tenant_id=tenant.id,
                 email=user_email,
                 created_at=datetime.utcnow()
@@ -138,13 +138,14 @@ class IdentityService:
         
         if existing_integration:
             # Update API will handle encryption
+            # Update API will handle encryption
             await self.integration_repo.update_tokens(
-                str(existing_integration.id),
+                existing_integration.id,
                 credentials.token,
                 credentials.refresh_token,
                 credentials.expiry
             )
-            integration = await self.integration_repo.get_by_id(str(existing_integration.id))
+            integration = await self.integration_repo.get_by_id(existing_integration.id)
             logger.info(f"Updated existing integration: {integration.id}")
             return integration
         else:
@@ -153,7 +154,7 @@ class IdentityService:
             mcp_token = str(uuid4())
             
             integration = Integration(
-                id=uuid4(),
+                id=str(uuid4()),
                 account_id=account.id,
                 service=service,
                 mcp_token=mcp_token,
@@ -210,10 +211,10 @@ class IdentityService:
             raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
         
         # Count accounts
-        accounts = await self.account_repo.get_by_tenant(str(tenant.id))
+        accounts = await self.account_repo.get_by_tenant(tenant.id)
         
         return {
-            "id": str(tenant.id),
+            "id": tenant.id,
             "name": tenant.name,
             "created_at": tenant.created_at,
             "is_active": tenant.is_active,
@@ -229,7 +230,7 @@ class IdentityService:
         if not tenant:
             raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
         
-        success = await self.tenant_repo.delete(str(tenant.id))
+        success = await self.tenant_repo.delete(tenant.id)
         if not success:
             raise HTTPException(status_code=500, detail="Failed to delete tenant")
         
@@ -246,7 +247,7 @@ class IdentityService:
         if not tenant:
             raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
         
-        accounts_list = await self.account_repo.get_by_tenant(str(tenant.id))
+        accounts_list = await self.account_repo.get_by_tenant(tenant.id)
         
         accounts = []
         for account in accounts_list:
@@ -313,7 +314,7 @@ class IdentityService:
         if not tenant:
             raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
         
-        accounts = await self.account_repo.get_by_tenant(str(tenant.id))
+        accounts = await self.account_repo.get_by_tenant(tenant.id)
         
         integrations = []
         for account in accounts:

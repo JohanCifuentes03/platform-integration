@@ -14,7 +14,7 @@ class TenantModel(Base):
     """Tenant database model"""
     __tablename__ = "tenants"
     
-    id = Column(String, primary_key=True)  # UUID
+    id = Column(String, primary_key=True)
     name = Column(String, unique=True, nullable=False, index=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)

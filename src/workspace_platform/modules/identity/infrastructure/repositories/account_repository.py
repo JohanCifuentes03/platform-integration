@@ -47,8 +47,8 @@ class AccountRepository(BaseRepository[AccountModel]):
     async def create(self, account: Account) -> Account:
         """Create new account"""
         model = await super().create({
-            "id": str(account.id),
-            "tenant_id": str(account.tenant_id),
+            "id": account.id,
+            "tenant_id": account.tenant_id,
             "email": account.email,
             "created_at": account.created_at or datetime.utcnow(),
             "updated_at": account.updated_at or datetime.utcnow()
@@ -58,8 +58,8 @@ class AccountRepository(BaseRepository[AccountModel]):
     def _to_entity(self, model: AccountModel) -> Account:
         """Convert model to entity"""
         return Account(
-            id=UUID(model.id),
-            tenant_id=UUID(model.tenant_id),
+            id=model.id,
+            tenant_id=model.tenant_id,
             email=model.email,
             created_at=model.created_at,
             updated_at=model.updated_at

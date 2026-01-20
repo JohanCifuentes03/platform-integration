@@ -155,7 +155,6 @@ class OAuthService:
             client_secret=self.client_secret,
         )
         
-        # Set expiry if provided
         if "expires_in" in token_data:
             from datetime import datetime, timedelta
             credentials.expiry = datetime.utcnow() + timedelta(seconds=token_data["expires_in"])
