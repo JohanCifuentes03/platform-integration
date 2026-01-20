@@ -7,7 +7,7 @@ from typing import Optional, List
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from uuid import UUID
-from datetime import datetime
+from datetime import datetime, timezone
 
 from workspace_platform.shared.repositories import BaseRepository
 from workspace_platform.modules.identity.domain.entities import Account
@@ -50,8 +50,8 @@ class AccountRepository(BaseRepository[AccountModel]):
             "id": str(account.id),
             "tenant_id": str(account.tenant_id),
             "email": account.email,
-            "created_at": account.created_at or datetime.utcnow(),
-            "updated_at": account.updated_at or datetime.utcnow()
+            "created_at": account.created_at or datetime.now(timezone.utc),
+            "updated_at": account.updated_at or datetime.now(timezone.utc)
         })
         return self._to_entity(model)
     
