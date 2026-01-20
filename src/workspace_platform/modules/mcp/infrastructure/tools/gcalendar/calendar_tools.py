@@ -19,6 +19,8 @@ from workspace_platform.modules.mcp.domain.decorators import require_google_serv
 from workspace_platform.modules.mcp.domain.utils import handle_http_errors
 
 from workspace_platform.modules.mcp.api import server
+from workspace_platform.modules.mcp.domain.tool_registry import register_tool
+from workspace_platform.modules.mcp.domain.enums import GoogleService
 
 
 # Configure module logger
@@ -301,6 +303,13 @@ def _correct_time_format_for_api(
     return time_str
 
 
+@register_tool(
+    tool_id="list_calendars",
+    name="Listar calendarios",
+    description="Retrieves a list of calendars accessible to the authenticated user",
+    service=GoogleService.CALENDAR,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("list_calendars", is_read_only=True, service_type="calendar")
 @require_google_service("calendar", "calendar_read")
@@ -335,6 +344,13 @@ async def list_calendars(service, user_google_email: str) -> str:
     return text_output
 
 
+@register_tool(
+    tool_id="get_events",
+    name="Ver eventos",
+    description="Retrieves events from a specified Google Calendar",
+    service=GoogleService.CALENDAR,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("get_events", is_read_only=True, service_type="calendar")
 @require_google_service("calendar", "calendar_read")
@@ -534,6 +550,13 @@ async def get_events(
     return text_output
 
 
+@register_tool(
+    tool_id="create_event",
+    name="Crear evento",
+    description="Creates a new event in Google Calendar",
+    service=GoogleService.CALENDAR,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("create_event", service_type="calendar")
 @require_google_service("calendar", "calendar_events")
@@ -774,6 +797,13 @@ def _normalize_attendees(
     return normalized if normalized else None
 
 
+@register_tool(
+    tool_id="modify_event",
+    name="Modificar evento",
+    description="Modifies an existing event in Google Calendar",
+    service=GoogleService.CALENDAR,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("modify_event", service_type="calendar")
 @require_google_service("calendar", "calendar_events")
@@ -1017,6 +1047,13 @@ async def modify_event(
     return confirmation_message
 
 
+@register_tool(
+    tool_id="delete_event",
+    name="Eliminar evento",
+    description="Deletes an existing event from Google Calendar",
+    service=GoogleService.CALENDAR,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("delete_event", service_type="calendar")
 @require_google_service("calendar", "calendar_events")

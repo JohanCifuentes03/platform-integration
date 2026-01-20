@@ -12,6 +12,8 @@ from typing import List, Optional, Union
 
 from workspace_platform.modules.mcp.domain.decorators import require_google_service
 from workspace_platform.modules.mcp.api import server
+from workspace_platform.modules.mcp.domain.tool_registry import register_tool
+from workspace_platform.modules.mcp.domain.enums import GoogleService
 from workspace_platform.modules.mcp.domain.utils import handle_http_errors, UserInputError
 from workspace_platform.modules.mcp.domain.comments import create_comment_tools
 from .sheets_helpers import (
@@ -35,6 +37,13 @@ from .sheets_helpers import (
 logger = logging.getLogger(__name__)
 
 
+@register_tool(
+    tool_id="list_spreadsheets",
+    name="Listar hojas",
+    description="List spreadsheets",
+    service=GoogleService.SHEETS,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("list_spreadsheets", is_read_only=True, service_type="sheets")
 @require_google_service("drive", "drive_read")
@@ -88,6 +97,13 @@ async def list_spreadsheets(
     return text_output
 
 
+@register_tool(
+    tool_id="get_spreadsheet_info",
+    name="Info de hoja",
+    description="Get spreadsheet info",
+    service=GoogleService.SHEETS,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("get_spreadsheet_info", is_read_only=True, service_type="sheets")
 @require_google_service("sheets", "sheets_read")
@@ -166,6 +182,13 @@ async def get_spreadsheet_info(
     return text_output
 
 
+@register_tool(
+    tool_id="read_sheet_values",
+    name="Leer valores",
+    description="Read sheet values",
+    service=GoogleService.SHEETS,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("read_sheet_values", is_read_only=True, service_type="sheets")
 @require_google_service("sheets", "sheets_read")
@@ -236,6 +259,13 @@ async def read_sheet_values(
     return text_output + detailed_errors_section
 
 
+@register_tool(
+    tool_id="modify_sheet_values",
+    name="Escribir valores",
+    description="Modify sheet values",
+    service=GoogleService.SHEETS,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("modify_sheet_values", service_type="sheets")
 @require_google_service("sheets", "sheets_write")
@@ -365,6 +395,13 @@ async def modify_sheet_values(
     return text_output
 
 
+@register_tool(
+    tool_id="format_sheet_range",
+    name="Formatear celdas",
+    description="Format sheet range",
+    service=GoogleService.SHEETS,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("format_sheet_range", service_type="sheets")
 @require_google_service("sheets", "sheets_write")
@@ -499,6 +536,13 @@ async def format_sheet_range(
     )
 
 
+@register_tool(
+    tool_id="add_conditional_formatting",
+    name="Formato condicional",
+    description="Add conditional formatting",
+    service=GoogleService.SHEETS,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("add_conditional_formatting", service_type="sheets")
 @require_google_service("sheets", "sheets_write")
@@ -623,6 +667,13 @@ async def add_conditional_formatting(
     )
 
 
+@register_tool(
+    tool_id="update_conditional_formatting",
+    name="Update Conditional Formatting",
+    description="Update conditional formatting",
+    service=GoogleService.SHEETS,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("update_conditional_formatting", service_type="sheets")
 @require_google_service("sheets", "sheets_write")
@@ -824,6 +875,14 @@ async def update_conditional_formatting(
     )
 
 
+@register_tool(
+    tool_id="delete_conditional_formatting",
+    name="Delete Conditional Formatting",
+    description="Delete conditional formatting",
+    service=GoogleService.SHEETS,
+    category="read"
+)
+
 @server.tool()
 @handle_http_errors("delete_conditional_formatting", service_type="sheets")
 @require_google_service("sheets", "sheets_write")
@@ -901,6 +960,13 @@ async def delete_conditional_formatting(
     )
 
 
+@register_tool(
+    tool_id="create_spreadsheet",
+    name="Crear hoja",
+    description="Create spreadsheet",
+    service=GoogleService.SHEETS,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("create_spreadsheet", service_type="sheets")
 @require_google_service("sheets", "sheets_write")
@@ -957,6 +1023,13 @@ async def create_spreadsheet(
     return text_output
 
 
+@register_tool(
+    tool_id="create_sheet",
+    name="Crear pestaña",
+    description="Create sheet",
+    service=GoogleService.SHEETS,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("create_sheet", service_type="sheets")
 @require_google_service("sheets", "sheets_write")

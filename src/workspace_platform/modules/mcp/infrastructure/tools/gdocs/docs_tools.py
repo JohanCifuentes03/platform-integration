@@ -15,6 +15,8 @@ from googleapiclient.http import MediaIoBaseDownload, MediaIoBaseUpload
 from workspace_platform.modules.mcp.domain.decorators import require_google_service
 from workspace_platform.modules.mcp.domain.utils import extract_office_xml_text, handle_http_errors
 from workspace_platform.modules.mcp.api import server
+from workspace_platform.modules.mcp.domain.tool_registry import register_tool
+from workspace_platform.modules.mcp.domain.enums import GoogleService
 from workspace_platform.modules.mcp.domain.comments import create_comment_tools
 
 # Import helper functions for document operations
@@ -49,6 +51,13 @@ import json
 logger = logging.getLogger(__name__)
 
 
+@register_tool(
+    tool_id="search_docs",
+    name="Buscar documentos",
+    description="Search docs",
+    service=GoogleService.DOCS,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("search_docs", is_read_only=True, service_type="docs")
 @require_google_service("drive", "drive_read")
@@ -267,6 +276,13 @@ async def get_doc_content(
     return header + body_text
 
 
+@register_tool(
+    tool_id="list_docs_in_folder",
+    name="List Docs In Folder",
+    description="List docs in folder",
+    service=GoogleService.DOCS,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("list_docs_in_folder", is_read_only=True, service_type="docs")
 @require_google_service("drive", "drive_read")
@@ -305,6 +321,13 @@ async def list_docs_in_folder(
     return "\n".join(out)
 
 
+@register_tool(
+    tool_id="create_doc",
+    name="Crear documento",
+    description="Create doc",
+    service=GoogleService.DOCS,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("create_doc", service_type="docs")
 @require_google_service("docs", "docs_write")
@@ -341,6 +364,13 @@ async def create_doc(
     return msg
 
 
+@register_tool(
+    tool_id="modify_doc_text",
+    name="Modificar texto",
+    description="Modify doc text",
+    service=GoogleService.DOCS,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("modify_doc_text", service_type="docs")
 @require_google_service("docs", "docs_write")
@@ -550,6 +580,13 @@ async def modify_doc_text(
     return f"{operation_summary} in document {document_id}.{text_info} Link: {link}"
 
 
+@register_tool(
+    tool_id="find_and_replace_doc",
+    name="Buscar y reemplazar",
+    description="Find and replace doc",
+    service=GoogleService.DOCS,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("find_and_replace_doc", service_type="docs")
 @require_google_service("docs", "docs_write")
@@ -597,6 +634,13 @@ async def find_and_replace_doc(
     return f"Replaced {replacements} occurrence(s) of '{find_text}' with '{replace_text}' in document {document_id}. Link: {link}"
 
 
+@register_tool(
+    tool_id="insert_doc_elements",
+    name="Insertar elementos",
+    description="Insert doc elements",
+    service=GoogleService.DOCS,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("insert_doc_elements", service_type="docs")
 @require_google_service("docs", "docs_write")
@@ -762,6 +806,13 @@ async def insert_doc_image(
     return f"Inserted {source_description}{size_info} at index {index} in document {document_id}. Link: {link}"
 
 
+@register_tool(
+    tool_id="update_doc_headers_footers",
+    name="Update Doc Headers Footers",
+    description="Update doc headers footers",
+    service=GoogleService.DOCS,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("update_doc_headers_footers", service_type="docs")
 @require_google_service("docs", "docs_write")
@@ -819,6 +870,13 @@ async def update_doc_headers_footers(
         return f"Error: {message}"
 
 
+@register_tool(
+    tool_id="batch_update_doc",
+    name="Batch Update Doc",
+    description="Batch update doc",
+    service=GoogleService.DOCS,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("batch_update_doc", service_type="docs")
 @require_google_service("docs", "docs_write")
@@ -876,6 +934,13 @@ async def batch_update_doc(
         return f"Error: {message}"
 
 
+@register_tool(
+    tool_id="inspect_doc_structure",
+    name="Inspect Doc Structure",
+    description="Inspect doc structure",
+    service=GoogleService.DOCS,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("inspect_doc_structure", is_read_only=True, service_type="docs")
 @require_google_service("docs", "docs_read")
@@ -1004,6 +1069,13 @@ async def inspect_doc_structure(
     return f"Document structure analysis for {document_id}:\n\n{json.dumps(result, indent=2)}\n\nLink: {link}"
 
 
+@register_tool(
+    tool_id="create_table_with_data",
+    name="Create Table With Data",
+    description="Create table with data",
+    service=GoogleService.DOCS,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("create_table_with_data", service_type="docs")
 @require_google_service("docs", "docs_write")
@@ -1102,6 +1174,13 @@ async def create_table_with_data(
         return f"ERROR: {message}"
 
 
+@register_tool(
+    tool_id="debug_table_structure",
+    name="Debug Table Structure",
+    description="Debug table structure",
+    service=GoogleService.DOCS,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("debug_table_structure", is_read_only=True, service_type="docs")
 @require_google_service("docs", "docs_read")
@@ -1189,6 +1268,13 @@ async def debug_table_structure(
     return f"Table structure debug for table {table_index}:\n\n{json.dumps(debug_info, indent=2)}\n\nLink: {link}"
 
 
+@register_tool(
+    tool_id="export_doc_to_pdf",
+    name="Export Doc To Pdf",
+    description="Export doc to pdf",
+    service=GoogleService.DOCS,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("export_doc_to_pdf", service_type="drive")
 @require_google_service("drive", "drive_file")

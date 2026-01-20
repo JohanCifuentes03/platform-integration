@@ -25,6 +25,8 @@ from workspace_platform.modules.mcp.domain.scopes import (
     GMAIL_MODIFY_SCOPE,
     GMAIL_LABELS_SCOPE,
 )
+from workspace_platform.modules.mcp.domain.tool_registry import register_tool
+from workspace_platform.modules.mcp.domain.enums import GoogleService
 
 logger = logging.getLogger(__name__)
 
@@ -381,6 +383,13 @@ def _format_gmail_results_plain(
     return "\n".join(lines)
 
 
+@register_tool(
+    tool_id="search_gmail_messages",
+    name="Buscar correos",
+    description="Searches messages in a user's Gmail account based on a query",
+    service=GoogleService.GMAIL,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("search_gmail_messages", is_read_only=True, service_type="gmail")
 @require_google_service("gmail", "gmail_read")
@@ -445,6 +454,13 @@ async def search_gmail_messages(
     return formatted_output
 
 
+@register_tool(
+    tool_id="get_gmail_message_content",
+    name="Leer correo",
+    description="Retrieves the full content of a specific Gmail message",
+    service=GoogleService.GMAIL,
+    category="read"
+)
 @server.tool()
 @handle_http_errors(
     "get_gmail_message_content", is_read_only=True, service_type="gmail"
@@ -544,6 +560,13 @@ async def get_gmail_message_content(
     return "\n".join(content_lines)
 
 
+@register_tool(
+    tool_id="get_gmail_messages_content_batch",
+    name="Leer correos (batch)",
+    description="Retrieves the content of multiple Gmail messages in a single batch request",
+    service=GoogleService.GMAIL,
+    category="read"
+)
 @server.tool()
 @handle_http_errors(
     "get_gmail_messages_content_batch", is_read_only=True, service_type="gmail"
@@ -741,6 +764,13 @@ async def get_gmail_messages_content_batch(
     return final_output
 
 
+@register_tool(
+    tool_id="get_gmail_attachment_content",
+    name="Descargar adjunto",
+    description="Downloads the content of a specific email attachment",
+    service=GoogleService.GMAIL,
+    category="read"
+)
 @server.tool()
 @handle_http_errors(
     "get_gmail_attachment_content", is_read_only=True, service_type="gmail"
@@ -887,6 +917,13 @@ async def get_gmail_attachment_content(
         return "\n".join(result_lines)
 
 
+@register_tool(
+    tool_id="send_gmail_message",
+    name="Enviar correo",
+    description="Sends an email using the user's Gmail account",
+    service=GoogleService.GMAIL,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("send_gmail_message", service_type="gmail")
 @require_google_service("gmail", GMAIL_SEND_SCOPE)
@@ -993,6 +1030,13 @@ async def send_gmail_message(
     return f"Email sent! Message ID: {message_id}"
 
 
+@register_tool(
+    tool_id="draft_gmail_message",
+    name="Crear borrador",
+    description="Creates a draft email in the user's Gmail account",
+    service=GoogleService.GMAIL,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("draft_gmail_message", service_type="gmail")
 @require_google_service("gmail", GMAIL_COMPOSE_SCOPE)
@@ -1188,6 +1232,13 @@ def _format_thread_content(thread_data: dict, thread_id: str) -> str:
     return "\n".join(content_lines)
 
 
+@register_tool(
+    tool_id="get_gmail_thread_content",
+    name="Leer conversación",
+    description="Retrieves the complete content of a Gmail conversation thread",
+    service=GoogleService.GMAIL,
+    category="read"
+)
 @server.tool()
 @require_google_service("gmail", "gmail_read")
 @handle_http_errors("get_gmail_thread_content", is_read_only=True, service_type="gmail")
@@ -1216,6 +1267,13 @@ async def get_gmail_thread_content(
     return _format_thread_content(thread_response, thread_id)
 
 
+@register_tool(
+    tool_id="get_gmail_threads_content_batch",
+    name="Leer conversaciones (batch)",
+    description="Retrieves the content of multiple Gmail threads in a single batch request",
+    service=GoogleService.GMAIL,
+    category="read"
+)
 @server.tool()
 @require_google_service("gmail", "gmail_read")
 @handle_http_errors(
@@ -1325,6 +1383,13 @@ async def get_gmail_threads_content_batch(
     return header + "\n\n" + "\n---\n\n".join(output_threads)
 
 
+@register_tool(
+    tool_id="list_gmail_labels",
+    name="Listar etiquetas",
+    description="Lists all labels in the user's Gmail account",
+    service=GoogleService.GMAIL,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("list_gmail_labels", is_read_only=True, service_type="gmail")
 @require_google_service("gmail", "gmail_read")
@@ -1373,6 +1438,13 @@ async def list_gmail_labels(service, user_google_email: str) -> str:
     return "\n".join(lines)
 
 
+@register_tool(
+    tool_id="manage_gmail_label",
+    name="Gestionar etiquetas",
+    description="Manages Gmail labels: create, update, or delete labels",
+    service=GoogleService.GMAIL,
+    category="manage"
+)
 @server.tool()
 @handle_http_errors("manage_gmail_label", service_type="gmail")
 @require_google_service("gmail", GMAIL_LABELS_SCOPE)
@@ -1452,6 +1524,13 @@ async def manage_gmail_label(
         return f"Label '{label_name}' (ID: {label_id}) deleted successfully!"
 
 
+@register_tool(
+    tool_id="list_gmail_filters",
+    name="Listar filtros",
+    description="Lists all Gmail filters configured in the user's mailbox",
+    service=GoogleService.GMAIL,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("list_gmail_filters", is_read_only=True, service_type="gmail")
 @require_google_service("gmail", "gmail_settings_basic")
@@ -1530,6 +1609,13 @@ async def list_gmail_filters(service, user_google_email: str) -> str:
     return "\n".join(lines).rstrip()
 
 
+@register_tool(
+    tool_id="create_gmail_filter",
+    name="Crear filtro",
+    description="Creates a Gmail filter using the users.settings.filters API",
+    service=GoogleService.GMAIL,
+    category="manage"
+)
 @server.tool()
 @handle_http_errors("create_gmail_filter", service_type="gmail")
 @require_google_service("gmail", "gmail_settings_basic")

@@ -23,6 +23,8 @@ from workspace_platform.modules.mcp.domain.decorators import require_google_serv
 from workspace_platform.modules.mcp.domain.attachment_storage import get_attachment_storage, get_attachment_url
 from workspace_platform.modules.mcp.domain.utils import extract_office_xml_text, handle_http_errors
 from workspace_platform.modules.mcp.api import server
+from workspace_platform.modules.mcp.domain.tool_registry import register_tool
+from workspace_platform.modules.mcp.domain.enums import GoogleService
 # Removed: from core.config import get_transport_mode
 from .drive_helpers import (
     DRIVE_QUERY_PATTERNS,
@@ -42,6 +44,14 @@ logger = logging.getLogger(__name__)
 DOWNLOAD_CHUNK_SIZE_BYTES = 256 * 1024  # 256 KB
 UPLOAD_CHUNK_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB (Google recommended minimum)
 
+
+@register_tool(
+    tool_id="search_drive_files",
+    name="Buscar archivos",
+    description="Search drive files",
+    service=GoogleService.DRIVE,
+    category="read"
+)
 
 @server.tool()
 @handle_http_errors("search_drive_files", is_read_only=True, service_type="drive")
@@ -117,6 +127,13 @@ async def search_drive_files(
     return text_output
 
 
+@register_tool(
+    tool_id="get_drive_file_content",
+    name="Leer archivo",
+    description="Get drive file content",
+    service=GoogleService.DRIVE,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("get_drive_file_content", is_read_only=True, service_type="drive")
 @require_google_service("drive", "drive_read")
@@ -384,6 +401,13 @@ async def get_drive_file_download_url(
         )
 
 
+@register_tool(
+    tool_id="list_drive_items",
+    name="Listar archivos",
+    description="List drive items",
+    service=GoogleService.DRIVE,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("list_drive_items", is_read_only=True, service_type="drive")
 @require_google_service("drive", "drive_read")
@@ -444,6 +468,13 @@ async def list_drive_items(
     return text_output
 
 
+@register_tool(
+    tool_id="create_drive_file",
+    name="Crear archivo",
+    description="Create drive file",
+    service=GoogleService.DRIVE,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("create_drive_file", service_type="drive")
 @require_google_service("drive", "drive_file")
@@ -885,6 +916,13 @@ async def check_drive_file_public_access(
     return "\n".join(output_parts)
 
 
+@register_tool(
+    tool_id="update_drive_file",
+    name="Actualizar archivo",
+    description="Update drive file",
+    service=GoogleService.DRIVE,
+    category="write"
+)
 @server.tool()
 @handle_http_errors("update_drive_file", is_read_only=False, service_type="drive")
 @require_google_service("drive", "drive_file")
@@ -1062,6 +1100,13 @@ async def update_drive_file(
     return "\n".join(output_parts)
 
 
+@register_tool(
+    tool_id="get_drive_shareable_link",
+    name="Get Drive Shareable Link",
+    description="Get drive shareable link",
+    service=GoogleService.DRIVE,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("get_drive_shareable_link", is_read_only=True, service_type="drive")
 @require_google_service("drive", "drive_read")
@@ -1122,6 +1167,13 @@ async def get_drive_shareable_link(
     return "\n".join(output_parts)
 
 
+@register_tool(
+    tool_id="share_drive_file",
+    name="Compartir archivo",
+    description="Share drive file",
+    service=GoogleService.DRIVE,
+    category="manage"
+)
 @server.tool()
 @handle_http_errors("share_drive_file", is_read_only=False, service_type="drive")
 @require_google_service("drive", "drive_file")
@@ -1218,6 +1270,13 @@ async def share_drive_file(
     return "\n".join(output_parts)
 
 
+@register_tool(
+    tool_id="batch_share_drive_file",
+    name="Batch Share Drive File",
+    description="Batch share drive file",
+    service=GoogleService.DRIVE,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("batch_share_drive_file", is_read_only=False, service_type="drive")
 @require_google_service("drive", "drive_file")
@@ -1361,6 +1420,13 @@ async def batch_share_drive_file(
     return "\n".join(output_parts)
 
 
+@register_tool(
+    tool_id="update_drive_permission",
+    name="Update Drive Permission",
+    description="Update drive permission",
+    service=GoogleService.DRIVE,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("update_drive_permission", is_read_only=False, service_type="drive")
 @require_google_service("drive", "drive_file")
@@ -1442,6 +1508,13 @@ async def update_drive_permission(
     return "\n".join(output_parts)
 
 
+@register_tool(
+    tool_id="remove_drive_permission",
+    name="Remove Drive Permission",
+    description="Remove drive permission",
+    service=GoogleService.DRIVE,
+    category="read"
+)
 @server.tool()
 @handle_http_errors("remove_drive_permission", is_read_only=False, service_type="drive")
 @require_google_service("drive", "drive_file")
