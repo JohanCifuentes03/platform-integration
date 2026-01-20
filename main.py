@@ -22,7 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from contextlib import asynccontextmanager
 
-from workspace_platform.shared.database import init_db
+from workspace_platform.shared.database import init_db, close_db
 from workspace_platform.shared.middleware import SessionTokenMiddleware
 from workspace_platform.shared.middleware.mcp_tool_filter import MCPToolFilterMiddleware
 from workspace_platform.shared.services import get_logger
@@ -41,7 +41,7 @@ async def lifespan(app: FastAPI):
     """
     # Startup
     logger.info("🚀 Starting Google Workspace MCP Server (Modular Monolith)")
-    init_db()
+    await init_db()
     logger.info("✅ Database initialized")
     
     # Get MCP server
@@ -84,6 +84,8 @@ async def lifespan(app: FastAPI):
     
     # Shutdown
     logger.info("Shutting down...")
+    await close_db()
+    logger.info("✅ Database connections closed")
 
 
 # Create FastAPI app with lifespan

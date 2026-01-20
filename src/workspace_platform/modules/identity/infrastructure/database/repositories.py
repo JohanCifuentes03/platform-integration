@@ -1,11 +1,12 @@
 """
-Identity Repositories
+Identity Repositories (Async)
 
 Data access layer for Identity module.
-Contains repositories for Tenant, Account, and Integration entities.
+Contains async repositories for Tenant, Account, and Integration entities.
 """
 from typing import Optional, List
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, delete
 from uuid import UUID
 from datetime import datetime
 from dataclasses import dataclass
@@ -21,22 +22,28 @@ from workspace_platform.shared.services import get_encryption_service
 
 
 class TenantRepository:
-    """Repository for Tenant operations"""
+    """Async repository for Tenant operations"""
     
-    def __init__(self, db: Session):
+    def __init__(self, db: AsyncSession):
         self.db = db
     
-    def get_by_name(self, name: str) -> Optional[Tenant]:
+    async def get_by_name(self, name: str) -> Optional[Tenant]:
         """Get tenant by name"""
-        model = self.db.query(TenantModel).filter_by(name=name).first()
+        result = await self.db.execute(
+            select(TenantModel).where(TenantModel.name == name)
+        )
+        model = result.scalar_one_or_none()
         return self._to_entity(model) if model else None
     
-    def get_by_id(self, tenant_id: str) -> Optional[Tenant]:
+    async def get_by_id(self, tenant_id: str) -> Optional[Tenant]:
         """Get tenant by ID"""
-        model = self.db.query(TenantModel).filter_by(id=tenant_id).first()
+        result = await self.db.execute(
+            select(TenantModel).where(TenantModel.id == tenant_id)
+        )
+        model = result.scalar_one_or_none()
         return self._to_entity(model) if model else None
     
-    def create(self, tenant: Tenant) -> Tenant:
+    async def create(self, tenant: Tenant) -> Tenant:
         """Create new tenant"""
         model = TenantModel(
             id=str(tenant.id),
@@ -45,22 +52,26 @@ class TenantRepository:
             is_active=tenant.is_active
         )
         self.db.add(model)
-        self.db.commit()
-        self.db.refresh(model)
+        await self.db.flush()
+        await self.db.refresh(model)
         return self._to_entity(model)
     
-    def get_all(self) -> List[Tenant]:
+    async def get_all(self) -> List[Tenant]:
         """Get all tenants"""
-        models = self.db.query(TenantModel).all()
+        result = await self.db.execute(select(TenantModel))
+        models = result.scalars().all()
         return [self._to_entity(m) for m in models]
     
-    def delete(self, tenant_id: str) -> bool:
+    async def delete(self, tenant_id: str) -> bool:
         """Delete tenant and cascade to accounts/integrations"""
-        model = self.db.query(TenantModel).filter_by(id=tenant_id).first()
+        result = await self.db.execute(
+            select(TenantModel).where(TenantModel.id == tenant_id)
+        )
+        model = result.scalar_one_or_none()
         if not model:
             return False
-        self.db.delete(model)
-        self.db.commit()
+        await self.db.delete(model)
+        await self.db.flush()
         return True
     
     def _to_entity(self, model: TenantModel) -> Tenant:
@@ -108,30 +119,39 @@ class Integration:
 # ============================================
 
 class AccountRepository:
-    """Repository for Account operations"""
+    """Async repository for Account operations"""
     
-    def __init__(self, db: Session):
+    def __init__(self, db: AsyncSession):
         self.db = db
     
-    def get_by_id(self, account_id: str) -> Optional[Account]:
+    async def get_by_id(self, account_id: str) -> Optional[Account]:
         """Get account by ID"""
-        model = self.db.query(AccountModel).filter_by(id=account_id).first()
+        result = await self.db.execute(
+            select(AccountModel).where(AccountModel.id == account_id)
+        )
+        model = result.scalar_one_or_none()
         return self._to_entity(model) if model else None
     
-    def get_by_tenant(self, tenant_id: str) -> List[Account]:
+    async def get_by_tenant(self, tenant_id: str) -> List[Account]:
         """Get all accounts for a tenant"""
-        models = self.db.query(AccountModel).filter_by(tenant_id=tenant_id).all()
+        result = await self.db.execute(
+            select(AccountModel).where(AccountModel.tenant_id == tenant_id)
+        )
+        models = result.scalars().all()
         return [self._to_entity(m) for m in models]
     
-    def get_by_email(self, tenant_id: str, email: str) -> Optional[Account]:
+    async def get_by_email(self, tenant_id: str, email: str) -> Optional[Account]:
         """Get account by tenant and email"""
-        model = self.db.query(AccountModel).filter_by(
-            tenant_id=tenant_id,
-            email=email
-        ).first()
+        result = await self.db.execute(
+            select(AccountModel).where(
+                AccountModel.tenant_id == tenant_id,
+                AccountModel.email == email
+            )
+        )
+        model = result.scalar_one_or_none()
         return self._to_entity(model) if model else None
     
-    def create(self, account: Account) -> Account:
+    async def create(self, account: Account) -> Account:
         """Create new account"""
         model = AccountModel(
             id=str(account.id),
@@ -141,17 +161,20 @@ class AccountRepository:
             updated_at=account.updated_at or datetime.utcnow()
         )
         self.db.add(model)
-        self.db.commit()
-        self.db.refresh(model)
+        await self.db.flush()
+        await self.db.refresh(model)
         return self._to_entity(model)
     
-    def delete(self, account_id: str) -> bool:
+    async def delete(self, account_id: str) -> bool:
         """Delete account and cascade to integrations"""
-        model = self.db.query(AccountModel).filter_by(id=account_id).first()
+        result = await self.db.execute(
+            select(AccountModel).where(AccountModel.id == account_id)
+        )
+        model = result.scalar_one_or_none()
         if not model:
             return False
-        self.db.delete(model)
-        self.db.commit()
+        await self.db.delete(model)
+        await self.db.flush()
         return True
     
     def _to_entity(self, model: AccountModel) -> Account:
@@ -166,36 +189,50 @@ class AccountRepository:
 
 
 class IntegrationRepository:
-    """Repository for Integration operations"""
+    """Async repository for Integration operations"""
     
-    def __init__(self, db: Session):
+    def __init__(self, db: AsyncSession):
         self.db = db
         self.encryption = get_encryption_service()
     
-    def get_by_id(self, integration_id: str) -> Optional[Integration]:
+    async def get_by_id(self, integration_id: str) -> Optional[Integration]:
         """Get integration by ID"""
-        model = self.db.query(IntegrationModel).filter_by(id=integration_id).first()
-        return self._to_entity(model) if model else None
+        result = await self.db.execute(
+            select(IntegrationModel).where(IntegrationModel.id == integration_id)
+        )
+        model = result.scalar_one_or_none()
+        return await self._to_entity(model) if model else None
     
-    def get_by_mcp_token(self, token: str) -> Optional[Integration]:
+    async def get_by_mcp_token(self, token: str) -> Optional[Integration]:
         """Get integration by MCP token"""
-        model = self.db.query(IntegrationModel).filter_by(mcp_token=token).first()
-        return self._to_entity(model) if model else None
+        result = await self.db.execute(
+            select(IntegrationModel).where(IntegrationModel.mcp_token == token)
+        )
+        model = result.scalar_one_or_none()
+        return await self._to_entity(model) if model else None
     
-    def get_by_account(self, account_id: str) -> List[Integration]:
+    async def get_by_account(self, account_id: str) -> List[Integration]:
         """Get all integrations for an account"""
-        models = self.db.query(IntegrationModel).filter_by(account_id=account_id).all()
-        return [self._to_entity(m) for m in models]
+        result = await self.db.execute(
+            select(IntegrationModel).where(IntegrationModel.account_id == account_id)
+        )
+        models = result.scalars().all()
+        return [await self._to_entity(m) for m in models]
     
-    def get_by_account_and_service(self, account_id: str, service: str) -> Optional[Integration]:
+    async def get_by_account_and_service(
+        self, account_id: str, service: str
+    ) -> Optional[Integration]:
         """Get integration by account and service"""
-        model = self.db.query(IntegrationModel).filter_by(
-            account_id=account_id,
-            service=service
-        ).first()
-        return self._to_entity(model) if model else None
+        result = await self.db.execute(
+            select(IntegrationModel).where(
+                IntegrationModel.account_id == account_id,
+                IntegrationModel.service == service
+            )
+        )
+        model = result.scalar_one_or_none()
+        return await self._to_entity(model) if model else None
     
-    def create(self, integration: Integration) -> Integration:
+    async def create(self, integration: Integration) -> Integration:
         """Create new integration"""
         model = IntegrationModel(
             id=str(integration.id),
@@ -210,8 +247,8 @@ class IntegrationRepository:
             is_active=integration.is_active
         )
         self.db.add(model)
-        self.db.commit()
-        self.db.refresh(model)
+        await self.db.flush()
+        await self.db.refresh(model)
         
         # Add tools
         if integration.tools:
@@ -221,62 +258,94 @@ class IntegrationRepository:
                     tool_name=tool_name
                 )
                 self.db.add(tool_model)
-            self.db.commit()
+            await self.db.flush()
         
-        return self._to_entity(model)
+        return await self._to_entity(model)
     
-    def update_tokens(self, integration_id: str, access_token: str, refresh_token: str, expiry: datetime) -> bool:
+    async def update_tokens(
+        self,
+        integration_id: str,
+        access_token: str,
+        refresh_token: str,
+        expiry: datetime
+    ) -> bool:
         """Update OAuth tokens for an integration"""
-        model = self.db.query(IntegrationModel).filter_by(id=integration_id).first()
+        result = await self.db.execute(
+            select(IntegrationModel).where(IntegrationModel.id == integration_id)
+        )
+        model = result.scalar_one_or_none()
         if not model:
             return False
         
         model.access_token = self.encryption.encrypt(access_token)
         model.refresh_token = self.encryption.encrypt(refresh_token)
         model.token_expiry = expiry
-        self.db.commit()
+        await self.db.flush()
         return True
     
-    def add_tools(self, integration_id: str, tools: List[str]) -> None:
+    async def add_tools(self, integration_id: str, tools: List[str]) -> None:
         """Add tools to an integration"""
         for tool_name in tools:
-            existing = self.db.query(IntegrationToolModel).filter_by(
-                integration_id=integration_id, tool_name=tool_name
-            ).first()
+            result = await self.db.execute(
+                select(IntegrationToolModel).where(
+                    IntegrationToolModel.integration_id == integration_id,
+                    IntegrationToolModel.tool_name == tool_name
+                )
+            )
+            existing = result.scalar_one_or_none()
             if not existing:
                 tool_model = IntegrationToolModel(
                     integration_id=integration_id,
                     tool_name=tool_name
                 )
                 self.db.add(tool_model)
-        self.db.commit()
+        await self.db.flush()
     
-    def get_tools(self, integration_id: str) -> List[str]:
+    async def get_tools(self, integration_id: str) -> List[str]:
         """Get tools for an integration"""
-        tools = self.db.query(IntegrationToolModel).filter_by(integration_id=integration_id).all()
+        result = await self.db.execute(
+            select(IntegrationToolModel).where(
+                IntegrationToolModel.integration_id == integration_id
+            )
+        )
+        tools = result.scalars().all()
         return [t.tool_name for t in tools]
     
-    def revoke(self, integration_id: str) -> bool:
+    async def revoke(self, integration_id: str) -> bool:
         """Revoke an integration (soft delete)"""
-        model = self.db.query(IntegrationModel).filter_by(id=integration_id).first()
+        result = await self.db.execute(
+            select(IntegrationModel).where(IntegrationModel.id == integration_id)
+        )
+        model = result.scalar_one_or_none()
         if not model:
             return False
         model.is_active = False
-        self.db.commit()
+        await self.db.flush()
         return True
     
-    def delete(self, integration_id: str) -> bool:
+    async def delete(self, integration_id: str) -> bool:
         """Delete an integration (hard delete)"""
-        model = self.db.query(IntegrationModel).filter_by(id=integration_id).first()
+        result = await self.db.execute(
+            select(IntegrationModel).where(IntegrationModel.id == integration_id)
+        )
+        model = result.scalar_one_or_none()
         if not model:
             return False
-        self.db.delete(model)
-        self.db.commit()
+        await self.db.delete(model)
+        await self.db.flush()
         return True
     
-    def _to_entity(self, model: IntegrationModel) -> Integration:
+    async def _to_entity(self, model: IntegrationModel) -> Integration:
         """Convert model to entity"""
-        tools = [t.tool_name for t in model.tools] if model.tools else []
+        # Load tools relationship
+        result = await self.db.execute(
+            select(IntegrationToolModel).where(
+                IntegrationToolModel.integration_id == model.id
+            )
+        )
+        tool_models = result.scalars().all()
+        tools = [t.tool_name for t in tool_models]
+        
         return Integration(
             id=UUID(model.id),
             account_id=UUID(model.account_id),

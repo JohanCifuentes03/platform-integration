@@ -6,7 +6,7 @@ Added to Identity module API routes.
 """
 from fastapi import APIRouter, Query, HTTPException, Depends
 from fastapi.responses import HTMLResponse
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import uuid4
 from datetime import datetime, timedelta
 import json
@@ -34,7 +34,7 @@ router = APIRouter(prefix="/identity", tags=["identity"])
 async def oauth_callback(
     code: str = Query(..., description="Authorization code"),
     state: str = Query(..., description="State (base64 encoded JSON)"),
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ):
     """
     OAuth 2.1 callback endpoint.
@@ -74,13 +74,13 @@ async def oauth_callback(
         
         # Get tenant
         tenant_repo = TenantRepository(db)
-        tenant = tenant_repo.get_by_name(tenant_id)
+        tenant = await tenant_repo.get_by_name(tenant_id)
         if not tenant:
             raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
         
         # Get or create Account
         account_repo = AccountRepository(db)
-        account = account_repo.get_by_email(str(tenant.id), user_email)
+        account = await account_repo.get_by_email(str(tenant.id), user_email)
         
         if not account:
             account = Account(
@@ -89,18 +89,18 @@ async def oauth_callback(
                 email=user_email,
                 created_at=datetime.utcnow()
             )
-            account = account_repo.create(account)
+            account = await account_repo.create(account)
             logger.info(f"Created new account: {account.id}")
         else:
             logger.info(f"Found existing account: {account.id}")
         
         # Check if integration for this service already exists
         integration_repo = IntegrationRepository(db)
-        existing_integration = integration_repo.get_by_account_and_service(str(account.id), service)
+        existing_integration = await integration_repo.get_by_account_and_service(str(account.id), service)
         
         if existing_integration:
             # Update tokens on existing integration
-            integration_repo.update_tokens(
+            await integration_repo.update_tokens(
                 str(existing_integration.id),
                 credentials.token,
                 credentials.refresh_token,
@@ -126,7 +126,7 @@ async def oauth_callback(
                 expires_at=datetime.utcnow() + timedelta(days=365),
                 is_active=True
             )
-            integration = integration_repo.create(integration)
+            integration = await integration_repo.create(integration)
             logger.info(f"Created new integration: {integration.id}")
         
         # Build MCP URL

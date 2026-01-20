@@ -1,11 +1,11 @@
 """
-Identity Gateway
+Identity Gateway (Async)
 
 Gateway for MCP module to access Identity module data.
 Provides cross-module communication without tight coupling.
 """
 from typing import Optional, Dict, List
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from workspace_platform.shared.services import get_logger
 from workspace_platform.modules.identity.infrastructure.database import (
@@ -24,11 +24,11 @@ class IdentityGateway:
     knowing internal implementation details.
     """
     
-    def __init__(self, db: Session):
+    def __init__(self, db: AsyncSession):
         self.integration_repo = IntegrationRepository(db)
         self.account_repo = AccountRepository(db)
     
-    def validate_session_token(self, token: str) -> Optional[Dict]:
+    async def validate_session_token(self, token: str) -> Optional[Dict]:
         """
         Validate an MCP token and return user credentials with allowed tools.
         
@@ -50,13 +50,13 @@ class IdentityGateway:
             }
         """
         # Get integration by mcp_token
-        integration = self.integration_repo.get_by_mcp_token(token)
+        integration = await self.integration_repo.get_by_mcp_token(token)
         if not integration or not integration.is_active:
             logger.warning(f"Invalid or inactive MCP token: {token[:8]}...")
             return None
         
         # Get account for email
-        account = self.account_repo.get_by_id(str(integration.account_id))
+        account = await self.account_repo.get_by_id(str(integration.account_id))
         if not account:
             logger.error(f"Account not found for integration: {integration.id}")
             return None
@@ -78,4 +78,3 @@ class IdentityGateway:
             "service": integration.service,
             "allowed_tools": integration.tools or [],
         }
-

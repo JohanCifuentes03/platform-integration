@@ -1,45 +1,99 @@
 """
-Shared Database Components
+Shared Database Components (Async)
 
-Provides base classes and session management for SQLAlchemy.
+Provides async SQLAlchemy engine, session management, and base model.
 PostgreSQL is the only supported database.
 """
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 import os
+from typing import AsyncGenerator
 
-# Base class for all models
-Base = declarative_base()
-
-# Database URL from environment (required)
-DATABASE_URL = os.getenv("DATABASE_URL")
-if not DATABASE_URL:
-    raise ValueError("DATABASE_URL environment variable is required")
-
-# Create engine for PostgreSQL
-engine = create_engine(DATABASE_URL)
-
-# Session factory
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.orm import DeclarativeBase
 
 
-def get_db():
+class Base(DeclarativeBase):
+    """Base class for all SQLAlchemy models."""
+    pass
+
+
+def _get_async_database_url() -> str:
     """
-    Dependency function to get database session.
+    Convert DATABASE_URL to async format if needed.
+    
+    PostgreSQL URLs need to use asyncpg driver:
+    - postgresql://... -> postgresql+asyncpg://...
+    - postgresql+psycopg2://... -> postgresql+asyncpg://...
+    """
+    database_url = os.getenv("DATABASE_URL")
+    if not database_url:
+        raise ValueError("DATABASE_URL environment variable is required")
+    
+    # Convert to async driver
+    if database_url.startswith("postgresql://"):
+        return database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    elif database_url.startswith("postgresql+psycopg2://"):
+        return database_url.replace("postgresql+psycopg2://", "postgresql+asyncpg://", 1)
+    elif database_url.startswith("postgresql+asyncpg://"):
+        return database_url  # Already async
+    else:
+        raise ValueError(
+            f"Unsupported database URL format: {database_url}. "
+            "Only PostgreSQL is supported."
+        )
+
+
+# Async engine with connection pooling
+engine = create_async_engine(
+    _get_async_database_url(),
+    echo=os.getenv("DEBUG", "").lower() == "true",
+    pool_size=5,
+    max_overflow=10,
+    pool_pre_ping=True,  # Verify connections before use
+)
+
+# Async session factory
+AsyncSessionLocal = async_sessionmaker(
+    bind=engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+    autocommit=False,
+    autoflush=False,
+)
+
+
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """
+    Dependency function to get async database session.
     
     Usage in FastAPI:
         @app.get("/")
-        def endpoint(db: Session = Depends(get_db)):
+        async def endpoint(db: AsyncSession = Depends(get_db)):
             ...
     """
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+    async with AsyncSessionLocal() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
 
 
-def init_db():
-    """Initialize database tables"""
-    Base.metadata.create_all(bind=engine)
+async def init_db() -> None:
+    """
+    Initialize database tables.
+    
+    Note: In production, use Alembic migrations instead.
+    This is primarily for development/testing.
+    """
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+
+async def close_db() -> None:
+    """Close database connections gracefully."""
+    await engine.dispose()
