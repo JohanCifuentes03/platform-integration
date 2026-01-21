@@ -23,6 +23,8 @@ class ToolMetadata:
     handler: Optional[Callable] = None
 
 
+from workspace_platform.modules.mcp.api.server import server
+
 class ToolRegistry:
     """
     Central registry for all MCP tools.
@@ -84,9 +86,18 @@ class ToolRegistry:
                 self._tools_by_service[service_key] = []
             self._tools_by_service[service_key].append(tool_id)
             
-            @wraps(func)
+            # Apply server.tool() decorator
+            try:
+                decorated_func = server.tool(name=tool_id, description=description)(func)
+            except TypeError:
+                # If func is already a FastMCP tool (e.g. legacy code with double decorators),
+                # skip re-decoration to avoid TypeError.
+                # It is already registered with the server by the inner @server.tool() call.
+                decorated_func = func
+
+            @wraps(decorated_func)
             def wrapper(*args, **kwargs):
-                return func(*args, **kwargs)
+                return decorated_func(*args, **kwargs)
             
             return wrapper
         

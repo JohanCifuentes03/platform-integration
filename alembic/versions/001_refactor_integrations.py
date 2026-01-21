@@ -57,8 +57,7 @@ def upgrade() -> None:
         sa.Column('token_expiry', sa.DateTime(), nullable=True),
         sa.Column('created_at', sa.DateTime(), nullable=False, server_default=sa.func.now()),
         sa.Column('expires_at', sa.DateTime(), nullable=True),
-        sa.Column('is_active', sa.Boolean(), nullable=False, server_default='true'),
-        sa.UniqueConstraint('account_id', 'service', name='uix_account_service')
+        sa.Column('is_active', sa.Boolean(), nullable=False, server_default='true')
     )
     op.create_index('ix_integrations_id', 'integrations', ['id'])
     op.create_index('ix_integrations_account_id', 'integrations', ['account_id'])

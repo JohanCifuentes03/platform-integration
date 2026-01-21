@@ -33,11 +33,6 @@ class IntegrationModel(Base):
     expires_at = Column(DateTime, nullable=True)  # Integration expiration
     is_active = Column(Boolean, default=True, nullable=False)
     
-    # Constraint: One integration per service per account
-    __table_args__ = (
-        UniqueConstraint('account_id', 'service', name='uix_account_service'),
-    )
-    
     # Relationships
     account = relationship("AccountModel", back_populates="integrations")
     tools = relationship(

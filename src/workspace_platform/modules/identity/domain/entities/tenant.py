@@ -15,6 +15,6 @@ class Tenant:
     A tenant can have 0 to N Google accounts (Identities).
     """
     id: str
-    name: str                    # Unique tenant name (e.g., "johancompany")
+    name: str                   
     created_at: datetime
     is_active: bool = True

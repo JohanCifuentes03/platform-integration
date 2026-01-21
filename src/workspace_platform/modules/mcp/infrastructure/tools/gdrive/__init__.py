@@ -1,5 +1,7 @@
 """Google Drive MCP Tools Package"""
 
-from . import drive_tools
+from . import search
+from . import files
+from . import permissions
 
-__all__ = ["drive_tools"]
+__all__ = ["search", "files", "permissions"]

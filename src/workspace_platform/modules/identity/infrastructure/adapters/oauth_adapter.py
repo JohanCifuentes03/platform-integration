@@ -1,8 +1,8 @@
 """
-OAuth Service
+OAuth Adapter
 
-Handles OAuth 2.1 flow logic.
-Migrated from auth/oauth_flow.py - OAuth 2.1 only.
+Handles OAuth 2.1 flow with Google APIs.
+Infrastructure adapter - communicates with external Google OAuth service.
 """
 import os
 import json
@@ -19,11 +19,11 @@ from workspace_platform.modules.mcp.domain.registry import (
 logger = get_logger(__name__)
 
 
-class OAuthService:
-    """Service for handling Google OAuth 2.1 flow"""
+class OAuthAdapter:
+    """Adapter for Google OAuth 2.1 flow"""
     
     def __init__(self):
-        """Initialize OAuth service with credentials from environment"""
+        """Initialize OAuth adapter with credentials from environment"""
         self.client_id = os.getenv("GOOGLE_OAUTH_CLIENT_ID")
         self.client_secret = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET")
         self.external_url = os.getenv("WORKSPACE_EXTERNAL_URL", "http://localhost:8000")
