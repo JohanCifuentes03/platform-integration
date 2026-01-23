@@ -6,7 +6,6 @@ Endpoints for listing available services and tools.
 from fastapi import APIRouter, HTTPException
 
 from workspace_platform.modules.mcp.api.v1.schemas.services import (
-    ServiceInfo,
     ToolInfo,
     ServiceDetailResponse,
     ServicesListResponse
@@ -14,7 +13,6 @@ from workspace_platform.modules.mcp.api.v1.schemas.services import (
 from workspace_platform.modules.mcp.domain.registry import (
     get_all_services,
     get_service,
-    get_tools_for_service,
 )
 
 router = APIRouter()

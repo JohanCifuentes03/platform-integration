@@ -6,7 +6,6 @@ Domain entity representing an MCP service connection.
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional, List
-from uuid import UUID
 
 
 @dataclass

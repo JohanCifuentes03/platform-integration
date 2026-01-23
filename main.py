@@ -4,18 +4,11 @@ Main Application Entry Point
 Integrates all modules: Identity, MCP, Management.
 New modular monolith architecture.
 """
+
 import sys
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-
-# Load environment variables from .env file
-load_dotenv()
-
-# Add src to path
-src_path = Path(__file__).parent / "src"
-if str(src_path) not in sys.path:
-    sys.path.append(str(src_path))
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,6 +24,15 @@ from workspace_platform.modules.mcp.api.v1.router import router as mcp_api_route
 from workspace_platform.modules.management import router as management_router
 from workspace_platform.modules.mcp.api import get_mcp_server
 
+# Load environment variables from .env file
+load_dotenv()
+
+# Add src to path
+src_path = Path(__file__).parent / "src"
+if str(src_path) not in sys.path:
+    sys.path.append(str(src_path))
+
+
 logger = get_logger(__name__)
 
 
@@ -44,45 +46,35 @@ async def lifespan(app: FastAPI):
     logger.info("🚀 Starting Google Workspace MCP Server (Modular Monolith)")
     await init_db()
     logger.info("✅ Database initialized")
-    
+
     # Get MCP server
     mcp_server = get_mcp_server()
-    
+
     # Register all tools by importing them (triggers @server.tool() decorators)
     # IMPORTANT: Tools must be registered BEFORE creating http_app
     logger.info("Registering MCP tools...")
-    import workspace_platform.modules.mcp.infrastructure.tools.gmail
-    import workspace_platform.modules.mcp.infrastructure.tools.gdrive
-    import workspace_platform.modules.mcp.infrastructure.tools.gcalendar
-    import workspace_platform.modules.mcp.infrastructure.tools.gdocs
-    import workspace_platform.modules.mcp.infrastructure.tools.gsheets
-    import workspace_platform.modules.mcp.infrastructure.tools.gchat
-    import workspace_platform.modules.mcp.infrastructure.tools.gforms
-    import workspace_platform.modules.mcp.infrastructure.tools.gslides
-    import workspace_platform.modules.mcp.infrastructure.tools.gtasks
-    import workspace_platform.modules.mcp.infrastructure.tools.gsearch
     logger.info("✅ MCP tools registered")
-    
+
     # Add MCP-level middleware for tool filtering
     mcp_server.add_middleware(MCPToolFilterMiddleware())
     logger.info("✅ MCP tool filter middleware added")
-    
+
     # Create MCP ASGI app AFTER tools are registered
-    mcp_asgi_app = mcp_server.http_app(path='/mcp')
+    mcp_asgi_app = mcp_server.http_app(path="/mcp")
     logger.info("✅ MCP ASGI app created")
-    
+
     # Add MCP routes to main app
     for route in mcp_asgi_app.routes:
         app.routes.append(route)
     logger.info(f"✅ Added {len(mcp_asgi_app.routes)} MCP routes to main app")
-    
+
     # Start MCP lifespan
     async with mcp_asgi_app.lifespan(app):
         logger.info("✅ MCP server lifespan initialized")
         logger.info("✅ Server ready!")
         yield
         logger.info("👋 MCP server lifespan closing...")
-    
+
     # Shutdown
     logger.info("Shutting down...")
     await close_db()
@@ -94,7 +86,7 @@ app = FastAPI(
     title="Google Workspace MCP Server",
     description="Multi-tenant Google Workspace MCP Server - Modular Monolith Architecture",
     version="2.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
 )
 
 # Configure CORS - Allow all origins for development/ngrok
@@ -124,12 +116,7 @@ async def root():
 
 if __name__ == "__main__":
     import uvicorn
-    
+
     port = int(os.getenv("PORT", 8000))
-    
-    uvicorn.run(
-        "main:app",
-        host="0.0.0.0",
-        port=port,
-        reload=True
-    )
+
+    uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True)

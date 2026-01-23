@@ -4,7 +4,7 @@ Identity Gateway (Async)
 Gateway for MCP module to access Identity module data.
 Provides cross-module communication without tight coupling.
 """
-from typing import Optional, Dict, List
+from typing import Optional, Dict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from workspace_platform.shared.services import get_logger

@@ -3,7 +3,7 @@ Account Service
 
 Business logic for Account management.
 """
-from typing import Dict, List, Any
+from typing import Dict, Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException

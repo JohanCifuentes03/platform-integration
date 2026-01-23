@@ -93,3 +93,17 @@ class IntegrationService:
         
         logger.info(f"Deleted integration: {integration_id}")
         return {"message": f"Integration {integration_id} deleted"}
+
+    async def delete_integration_by_token(self, token: str) -> Dict[str, str]:
+        """Delete/revoke an integration by its MCP token"""
+        integration = await self.integration_repo.get_by_mcp_token(token)
+        if not integration:
+            raise HTTPException(status_code=404, detail="Integration not found for provided token")
+        
+        integration_id = str(integration.id)
+        success = await self.integration_repo.delete(integration_id)
+        if not success:
+            raise HTTPException(status_code=500, detail="Failed to delete integration")
+        
+        logger.info(f"Deleted integration by token: {integration_id}")
+        return {"message": f"Integration {integration_id} deleted"}

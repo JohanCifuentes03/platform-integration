@@ -36,3 +36,10 @@ async def delete_integration(integration_id: str, db: AsyncSession = Depends(get
     """Delete/revoke an integration."""
     service = IntegrationService(db)
     return await service.delete_integration(integration_id)
+
+
+@router.delete("/integrations/by-token/{token}")
+async def delete_integration_by_token(token: str, db: AsyncSession = Depends(get_db)):
+    """Delete/revoke an integration using its MCP token."""
+    service = IntegrationService(db)
+    return await service.delete_integration_by_token(token)

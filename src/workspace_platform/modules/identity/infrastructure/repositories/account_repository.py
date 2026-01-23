@@ -6,7 +6,6 @@ Data access layer for Account entity.
 from typing import Optional, List
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from uuid import UUID
 from datetime import datetime
 
 from workspace_platform.shared.repositories import BaseRepository

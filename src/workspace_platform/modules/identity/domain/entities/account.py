@@ -6,7 +6,6 @@ Domain entity representing a user account (Google user).
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
-from uuid import UUID
 
 
 @dataclass

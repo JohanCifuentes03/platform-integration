@@ -4,8 +4,7 @@ Base Repository
 Generic async repository with CRUD operations.
 Extend this class for entity-specific repositories.
 """
-from typing import Generic, TypeVar, Optional, List, Type, Any
-from uuid import UUID
+from typing import Generic, TypeVar, Optional, List, Type
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from pydantic import BaseModel

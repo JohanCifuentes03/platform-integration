@@ -6,7 +6,6 @@ Uses IdentityGateway to access Identity module data.
 """
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import Response
 
 from workspace_platform.shared.database import AsyncSessionLocal
 from workspace_platform.shared.services import get_logger

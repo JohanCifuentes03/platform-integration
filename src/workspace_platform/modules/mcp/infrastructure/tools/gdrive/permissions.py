@@ -14,7 +14,6 @@ from workspace_platform.modules.mcp.domain.enums import GoogleService
 from .drive_helpers import (
     check_public_link_permission,
     format_permission_info,
-    get_drive_image_url,
     resolve_drive_item,
     validate_expiration_time,
     validate_share_role,

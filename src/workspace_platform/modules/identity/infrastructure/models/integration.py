@@ -3,7 +3,7 @@ Integration Model
 
 SQLAlchemy model for Integration.
 """
-from sqlalchemy import Column, String, DateTime, Boolean, Text, UniqueConstraint, ForeignKey
+from sqlalchemy import Column, String, DateTime, Boolean, Text, ForeignKey
 from sqlalchemy.orm import relationship
 from datetime import datetime
 

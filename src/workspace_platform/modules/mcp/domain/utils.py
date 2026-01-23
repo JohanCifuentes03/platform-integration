@@ -3,7 +3,6 @@ Utility functions for MCP tools
 
 Minimal migration from core/utils.py - only what's needed.
 """
-import asyncio
 import functools
 import logging
 from typing import Optional

@@ -3,10 +3,9 @@ OAuth Endpoints
 
 Handles OAuth 2.1 authorization flow for Google Workspace services.
 """
-from fastapi import APIRouter, Query, HTTPException, Depends
+from fastapi import APIRouter, Query, Depends
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from uuid import uuid4
 from datetime import datetime
 
 from workspace_platform.shared.database import get_db

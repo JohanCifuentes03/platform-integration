@@ -13,7 +13,6 @@ from typing import List, Dict, Optional
 
 from workspace_platform.modules.mcp.domain.service_registry import service_registry
 from workspace_platform.modules.mcp.domain.tool_registry import tool_registry
-from workspace_platform.modules.mcp.domain.scopes import BASE_SCOPES
 
 
 def get_all_services() -> List[Dict]:

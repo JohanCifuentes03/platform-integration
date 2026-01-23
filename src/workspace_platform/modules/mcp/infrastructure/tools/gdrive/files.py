@@ -12,7 +12,6 @@ from urllib.parse import urlparse
 from urllib.request import url2pathname
 from pathlib import Path
 
-from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaIoBaseDownload, MediaIoBaseUpload
 
 from workspace_platform.modules.mcp.domain.decorators import require_google_service
